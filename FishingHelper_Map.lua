@@ -456,6 +456,82 @@ end
 -------------------------------------------------------------------------------
 -- Update Indicator Content & Position
 -------------------------------------------------------------------------------
+local QueueUpdate
+local hookedLeatrixHolders = setmetatable({}, { __mode = "k" })
+
+local function IsSecretValue(val)
+    return issecretvalue and issecretvalue(val)
+end
+
+local function SafeGetFrameLevel(frame, fallback)
+    if not frame or not frame.GetFrameLevel then return fallback or 0 end
+    local ok, level = pcall(frame.GetFrameLevel, frame)
+    if ok and type(level) == "number" and not IsSecretValue(level) then
+        return level
+    end
+    return fallback or 0
+end
+
+local function SafeGetFrameStrata(frame, fallback)
+    if not frame or not frame.GetFrameStrata then return fallback or "HIGH" end
+    local ok, strata = pcall(frame.GetFrameStrata, frame)
+    if ok and type(strata) == "string" and not IsSecretValue(strata) then
+        return strata
+    end
+    return fallback or "HIGH"
+end
+
+local function IsLeatrixSimpleMapEnabled()
+    return type(_G.LeaMapsDB) == "table" and _G.LeaMapsDB["SimpleMapFrame"] == "On"
+end
+
+local function GetLeatrixSimpleTitleFrame()
+    if not WorldMapFrame or not WorldMapFrame.BorderFrame then return nil end
+    local closeBtn = WorldMapFrame.BorderFrame.CloseButton
+    if not closeBtn or not closeBtn.GetPoint then return nil end
+
+    local ok, _, relTo = pcall(closeBtn.GetPoint, closeBtn, 1)
+    if ok and relTo and not IsSecretValue(relTo)
+       and relTo ~= WorldMapFrame and relTo ~= WorldMapFrame.BorderFrame
+       and relTo.IsShown then
+        local shownOk, isShown = pcall(relTo.IsShown, relTo)
+        if shownOk and isShown then
+            return relTo
+        end
+    end
+    return nil
+end
+
+local function FindLeatrixZoneMenuHolder(titleFrame, excludeFrame)
+    if not titleFrame or not titleFrame.GetChildren then return nil, false end
+
+    local ok, children = pcall(function() return { titleFrame:GetChildren() } end)
+    if not ok or type(children) ~= "table" then return nil, false end
+
+    for _, child in ipairs(children) do
+        if child and child ~= excludeFrame and child.GetChildren then
+            local subOk, subChildren = pcall(function() return { child:GetChildren() } end)
+            if subOk and type(subChildren) == "table" then
+                local buttonCount = 0
+                for _, sub in ipairs(subChildren) do
+                    if sub and sub.IsObjectType then
+                        local typeOk, isBtn = pcall(sub.IsObjectType, sub, "Button")
+                        if typeOk and isBtn then
+                            buttonCount = buttonCount + 1
+                        end
+                    end
+                end
+                if buttonCount >= 2 then
+                    local shownOk, isShown = pcall(child.IsShown, child)
+                    return child, (shownOk and isShown) or false
+                end
+            end
+        end
+    end
+
+    return nil, false
+end
+
 local function UpdateMapFishingSkill()
     if not WorldMapFrame or not WorldMapFrame:IsShown() then return end
 
@@ -503,6 +579,7 @@ local function UpdateMapFishingSkill()
     if WorldMapFrame.NavBar and WorldMapFrame.NavBar:IsShown() then
         local navBar = WorldMapFrame.NavBar
         ind:SetParent(navBar)
+        ind:SetFrameStrata("HIGH")
         ind:SetFrameLevel(navBar:GetFrameLevel() + 5)
 
         -- Find the last visible button in navList (the Area/Zone button with its dropdown arrow)
@@ -531,6 +608,7 @@ local function UpdateMapFishingSkill()
     if not anchored and WorldMapZoneDropDown and WorldMapZoneDropDown:IsShown() then
         local parentFrame = WorldMapZoneDropDown:GetParent() or WorldMapFrame.BorderFrame or WorldMapFrame
         ind:SetParent(parentFrame)
+        ind:SetFrameStrata("HIGH")
         ind:SetFrameLevel(WorldMapZoneDropDown:GetFrameLevel() + 5)
         ind:SetPoint("LEFT", WorldMapZoneDropDown, "RIGHT", 4, 2)
         anchored = true
@@ -540,15 +618,59 @@ local function UpdateMapFishingSkill()
     if not anchored and WorldMapContinentDropDown and WorldMapContinentDropDown:IsShown() then
         local parentFrame = WorldMapContinentDropDown:GetParent() or WorldMapFrame.BorderFrame or WorldMapFrame
         ind:SetParent(parentFrame)
+        ind:SetFrameStrata("HIGH")
         ind:SetFrameLevel(WorldMapContinentDropDown:GetFrameLevel() + 5)
         ind:SetPoint("LEFT", WorldMapContinentDropDown, "RIGHT", 4, 2)
         anchored = true
     end
 
-    -- Case 4: General fallback on top header
+    -- Case 4: Leatrix Maps "Simple map frame"
+    -- Leatrix hides WorldMapFrame.NavBar and renders a compact 22px title bar
+    -- directly above WorldMapFrame.ScrollContainer at HIGH strata / level ~2000+.
+    if not anchored and IsLeatrixSimpleMapEnabled() then
+        local titleFrame = GetLeatrixSimpleTitleFrame()
+        ind:SetParent(WorldMapFrame)
+
+        if titleFrame then
+            local titleStrata = SafeGetFrameStrata(titleFrame, "HIGH")
+            local titleLevel = SafeGetFrameLevel(titleFrame, SafeGetFrameLevel(WorldMapFrame, 0) + 2000)
+            ind:SetFrameStrata(titleStrata)
+            ind:SetFrameLevel(math.min(titleLevel + 10, 9999))
+
+            local holder, holderShown = FindLeatrixZoneMenuHolder(titleFrame, ind)
+            if holder and not hookedLeatrixHolders[holder] and holder.HookScript then
+                hookedLeatrixHolders[holder] = true
+                holder:HookScript("OnShow", QueueUpdate)
+                holder:HookScript("OnHide", QueueUpdate)
+            end
+
+            if holder and holderShown then
+                ind:SetPoint("LEFT", holder, "RIGHT", 10, 0)
+                anchored = true
+            else
+                -- Zone menus hidden (ShowZoneMenu == "Off" or non-standard map):
+                -- place inside the left side of the title bar, clearing the quest count
+                -- ("25/25" at LEFT + 8..12) while staying left of the centered zone title.
+                ind:SetPoint("LEFT", titleFrame, "LEFT", 52, 0)
+                anchored = true
+            end
+        elseif WorldMapFrame.ScrollContainer then
+            -- Pre-layout fallback before Leatrix's first SetFrameLayout pass finishes
+            local baseLevel = SafeGetFrameLevel(WorldMapFrame, 0)
+            ind:SetFrameStrata("HIGH")
+            ind:SetFrameLevel(math.min(baseLevel + 2010, 9999))
+            local questShown = QuestMapFrame and QuestMapFrame:IsShown()
+            local rightOffset = questShown and -32 or -92
+            ind:SetPoint("BOTTOMRIGHT", WorldMapFrame.ScrollContainer, "TOPRIGHT", rightOffset, 0)
+            anchored = true
+        end
+    end
+
+    -- Case 5: General fallback on top header
     if not anchored then
         local parentFrame = WorldMapFrame.BorderFrame or WorldMapFrame
         ind:SetParent(parentFrame)
+        ind:SetFrameStrata("HIGH")
         ind:SetFrameLevel(parentFrame:GetFrameLevel() + 5)
         ind:SetPoint("TOPLEFT", parentFrame, "TOPLEFT", 120, -5)
     end
@@ -556,10 +678,15 @@ local function UpdateMapFishingSkill()
     ind:Show()
 end
 
-local function QueueUpdate()
+local updatePending = false
+QueueUpdate = function()
     UpdateMapFishingSkill()
-    if C_Timer and C_Timer.After then
-        C_Timer.After(0, UpdateMapFishingSkill)
+    if C_Timer and C_Timer.After and not updatePending then
+        updatePending = true
+        C_Timer.After(0, function()
+            updatePending = false
+            UpdateMapFishingSkill()
+        end)
     end
 end
 
@@ -580,6 +707,15 @@ local function InitWorldMapHooks()
 
     if WorldMapFrame.SetMapID then
         hooksecurefunc(WorldMapFrame, "SetMapID", QueueUpdate)
+    end
+
+    if WorldMapFrame.OnFrameSizeChanged then
+        hooksecurefunc(WorldMapFrame, "OnFrameSizeChanged", QueueUpdate)
+    end
+
+    if QuestMapFrame and QuestMapFrame.HookScript then
+        QuestMapFrame:HookScript("OnShow", QueueUpdate)
+        QuestMapFrame:HookScript("OnHide", QueueUpdate)
     end
 
     if WorldMapFrame.NavBar and WorldMapFrame.NavBar.Refresh then
