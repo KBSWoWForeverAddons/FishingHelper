@@ -20,35 +20,16 @@ local minimapShapes = {
 }
 
 local function OnButtonClick(button)
-    if button == "RightButton" then
-        if not FH.UI.CreateSettingsFrame then return end
-        if not FH.UI.settingsFrame then
-            FH.UI:CreateSettingsFrame()
-        end
-        if FH.UI.settingsFrame:IsShown() then
-            FH.UI.settingsFrame:Hide()
-        else
-            if FH.UI.settingsFrame.castRow then
-                FH.UI.settingsFrame.castRow:UpdateText()
-            end
-            if FH.UI.settingsFrame.stopRow then
-                FH.UI.settingsFrame.stopRow:UpdateText()
-            end
-            FH.UI.settingsFrame:Show()
-        end
-    else
-        if FH.UI.frame and FH.UI.frame:IsShown() then
-            FH.UI.frame:Hide()
-        elseif FH.UI.frame then
-            FH.UI.frame:Show()
-        end
+    if FH.UI.frame and FH.UI.frame:IsShown() then
+        FH.UI.frame:Hide()
+    elseif FH.UI.frame then
+        FH.UI.frame:Show()
     end
 end
 
 local function OnButtonTooltip(tooltip)
     tooltip:AddLine("Fishing Helper")
-    tooltip:AddLine("Left-Click to toggle UI.", 1, 1, 1)
-    tooltip:AddLine("Right-Click for Keybindings.", 1, 1, 1)
+    tooltip:AddLine("Click to toggle UI.", 1, 1, 1)
     tooltip:AddLine("Drag to move.", 1, 1, 1)
 end
 

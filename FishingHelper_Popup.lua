@@ -61,6 +61,15 @@ function FH.UI:ShowItemPopup(slotBtn, filterFunc, slotID, dbKey)
     local items = {}
     local seenIDs = {}
 
+    -- Include currently equipped item for this slot if it matches the filter
+    if slotID then
+        local equippedID = GetInventoryItemID("player", slotID)
+        if equippedID and not seenIDs[equippedID] and filterFunc(equippedID) then
+            table.insert(items, equippedID)
+            seenIDs[equippedID] = true
+        end
+    end
+
     -- Scan bags (dynamic bag count for Classic and modern/Forever clients)
     local numBags = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
     for bag = 0, numBags do

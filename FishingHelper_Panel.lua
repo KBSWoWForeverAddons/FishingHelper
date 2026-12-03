@@ -39,34 +39,6 @@ local function GetItemEquipLoc(itemID)
     return nil
 end
 
-local validPoles = {
-    [19970] = true, -- Arcanite Fishing Pole
-    [25978] = true, -- Seth's Graphite Fishing Pole
-    [6367]  = true, -- Big Iron Fishing Pole
-    [19022] = true, -- Nat Pagle's Extreme Angler FC-5000
-    [4598]  = true, -- Goblin fishing pole
-    [6365]  = true, -- Strong Fishing Pole
-    [6366]  = true, -- Darkwood Fishing Pole
-    [6256]  = true, -- Fishing Pole
-    [12225] = true, -- Blump Family Fishing Pole
-}
-
-local function IsFishingPole(itemID)
-    if not itemID then return false end
-    if validPoles[itemID] then return true end
-    if C_Item and C_Item.GetItemInfoInstant then
-        local _, _, _, itemEquipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(itemID)
-        if itemEquipLoc == "INVTYPE_FISHINGPOLE" then return true end
-        if classID == 2 and subclassID == 20 then return true end
-    end
-    if C_Item and C_Item.GetItemInfo then
-        local _, _, _, _, _, _, itemSubType, _, itemEquipLoc = C_Item.GetItemInfo(itemID)
-        if itemEquipLoc == "INVTYPE_FISHINGPOLE" then return true end
-        if itemSubType == "Fishing Pole" or itemSubType == "Fishing Poles" then return true end
-    end
-    return false
-end
-
 local validLures = {
     [6533]   = true, -- Aquadynamic Fish Attractor
     [34861]  = true, -- Sharpened Fish Hook
@@ -186,7 +158,9 @@ local function CreateItemSlot(parent, name, size, labelText, dbKey, slotID)
                 if FH.UI and FH.UI.ShowItemPopup then
                     local filter
                     if slotID == 16 then
-                        filter = IsFishingPole
+                        filter = function(itemID)
+                            return FH:IsFishingPole(itemID)
+                        end
                     elseif slotID == 1 then
                         filter = function(itemID)
                             return GetItemEquipLoc(itemID) == "INVTYPE_HEAD"
@@ -234,7 +208,11 @@ end
 function FH.UI:Initialize()
     -- Main Frame
     self.frame = CreateFrame("Frame", "FishingHelperFrame", UIParent, "BasicFrameTemplateWithInset")
-    self.frame:SetSize(280, 200)
+    self.frame:SetSize(300, 295)
+    self.frame:SetFrameStrata("MEDIUM")
+    self.frame:SetFrameLevel(10)
+    self.frame:EnableKeyboard(false)
+    self.frame:SetPropagateKeyboardInput(true)
 
     local pos = FH.db.framePosition or { point = "CENTER", relativePoint = "CENTER", xOfs = 0, yOfs = 0 }
     self.frame:SetPoint(pos.point, UIParent, pos.relativePoint, pos.xOfs, pos.yOfs)
@@ -258,7 +236,7 @@ function FH.UI:Initialize()
     -- Main Action Button (Secure)
     self.mainButton = CreateFrame("Button", "FishingHelperMainButton", self.frame, "SecureActionButtonTemplate")
     self.mainButton:SetSize(40, 40)
-    self.mainButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 15, -35)
+    self.mainButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -34)
     self.mainButton:RegisterForClicks("AnyDown")
     self.mainButton:SetAttribute("type", "macro")
     self.mainButton:SetAttribute("type*", "macro")
@@ -318,8 +296,8 @@ function FH.UI:Initialize()
 
     -- Stop Fishing Button
     self.stopButton = CreateFrame("Button", "FishingHelperStopButton", self.frame, "SecureActionButtonTemplate")
-    self.stopButton:SetSize(110, 22)
-    self.stopButton:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 20, 10)
+    self.stopButton:SetSize(125, 22)
+    self.stopButton:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 18, 12)
     self.stopButton:RegisterForClicks("AnyDown", "AnyUp")
 
     self.stopButton:SetNormalTexture("Interface\\Buttons\\UI-Panel-Button-Up")
@@ -337,41 +315,27 @@ function FH.UI:Initialize()
     self.stopButton:SetFontString(stopText)
     self.stopButton:SetText("Stop Fishing")
 
-    -- Keybinds Button
-    self.keybindButton = CreateFrame("Button", "FishingHelperKeybindButton", self.frame, "UIPanelButtonTemplate")
-    self.keybindButton:SetSize(110, 22)
-    self.keybindButton:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -20, 10)
-    self.keybindButton:SetText("Keybinds")
-    self.keybindButton:SetScript("OnClick", function()
-        if not FH.UI.CreateSettingsFrame then return end
-        if not FH.UI.settingsFrame then
-            FH.UI:CreateSettingsFrame()
-        end
-        if FH.UI.settingsFrame:IsShown() then
-            FH.UI.settingsFrame:Hide()
-        else
-            if FH.UI.settingsFrame.castRow then
-                FH.UI.settingsFrame.castRow:UpdateText()
-            end
-            if FH.UI.settingsFrame.stopRow then
-                FH.UI.settingsFrame.stopRow:UpdateText()
-            end
-            FH.UI.settingsFrame:Show()
-        end
+    -- WoW Keybindings Button
+    local openWoWBindingsBtn = CreateFrame("Button", "FishingHelperOpenWoWBindingsButton", self.frame, "UIPanelButtonTemplate")
+    openWoWBindingsBtn:SetSize(125, 22)
+    openWoWBindingsBtn:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -18, 12)
+    openWoWBindingsBtn:SetText("WoW Keybindings")
+    openWoWBindingsBtn:SetScript("OnClick", function()
+        FH:OpenKeybindingsMenu()
     end)
-    self.keybindButton:SetScript("OnEnter", function(btn)
+    openWoWBindingsBtn:SetScript("OnEnter", function(btn)
         GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Configure Keybindings")
-        GameTooltip:AddLine("Set or change the hotkeys for Cast Fishing and Stop Fishing.", 1, 1, 1, true)
+        GameTooltip:SetText("Open WoW Keybindings")
+        GameTooltip:AddLine("Open the standard WoW Keybindings menu.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
-    self.keybindButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    openWoWBindingsBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Grid of configuration slots
     -- Slots: Pole(16), Hat(1), Gloves(10), Boots(8), Lure(custom db key)
-    local startX = 15
-    local startY = -115
-    local spacing = 48
+    local startX = 27
+    local startY = -104
+    local spacing = 52
 
     self.slotPole = CreateItemSlot(self.frame, "FHSlotPole", 37, "Pole", nil, 16)
     self.slotPole:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX, startY)
@@ -392,115 +356,67 @@ function FH.UI:Initialize()
     self.slotLure.count = self.slotLure:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     self.slotLure.count:SetPoint("BOTTOMRIGHT", self.slotLure, "BOTTOMRIGHT", -2, 2)
 
-    -- Minimap Button
-    if self.CreateMinimapButton then
-        self:CreateMinimapButton()
-    end
+    -- Equip Fishing Pole Checkbox
+    local equipPoleCheck = CreateFrame("CheckButton", "FishingHelperEquipPoleCheck", self.frame, "UICheckButtonTemplate")
+    equipPoleCheck:SetSize(24, 24)
+    equipPoleCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -150)
+    equipPoleCheck:SetChecked(FH.db and FH.db.equipFishingPole ~= false)
 
-    -- Hide by default
-    self.frame:Hide()
+    local equipPoleLabel = equipPoleCheck:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    equipPoleLabel:SetPoint("LEFT", equipPoleCheck, "RIGHT", 4, 0)
+    equipPoleLabel:SetText("Equip Fishing Pole")
+    equipPoleCheck.label = equipPoleLabel
 
-    -- Initialize icons
-    self:UpdateAllIcons()
-end
-
-function FH.UI:UpdateAllIcons()
-    if self.slotPole then self.slotPole:UpdateIcon() end
-    if self.slotHat then self.slotHat:UpdateIcon() end
-    if self.slotGloves then self.slotGloves:UpdateIcon() end
-    if self.slotBoots then self.slotBoots:UpdateIcon() end
-    if self.slotLure then self.slotLure:UpdateIcon() end
-    self:UpdateLureCount()
-end
-
-function FH.UI:UpdateLureCount()
-    if not self.slotLure then return end
-    local countStr = ""
-    local lureID = FH.db.lureID
-    if lureID then
-        local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(lureID)) or (GetItemCount and GetItemCount(lureID)) or 0
-        if count > 0 then
-            countStr = tostring(count)
-        else
-            countStr = "|cFFFF00000|r"
+    equipPoleCheck:SetScript("OnClick", function(cb)
+        if FH.db then
+            FH.db.equipFishingPole = cb:GetChecked() and true or false
         end
-    end
-    self.slotLure.count:SetText(countStr)
-end
+        if FH.TrackNormalGear then FH:TrackNormalGear() end
+        if FH.UpdateMacro then FH:UpdateMacro() end
+        if FH.UpdateStopMacro then FH:UpdateStopMacro() end
+    end)
+    equipPoleCheck:SetScript("OnEnter", function(cb)
+        GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Equip Fishing Pole")
+        GameTooltip:AddLine("When checked, automatically equips the configured Fishing Pole. Uncheck to prevent accidental pole swaps while still applying lures to any currently equipped fishing pole.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    equipPoleCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.frame.equipPoleCheck = equipPoleCheck
 
-function FH.UI:CreateSettingsFrame()
-    if self.settingsFrame then return end
-
-    self.settingsFrame = CreateFrame("Frame", "FishingHelperSettingsFrame", UIParent, "BasicFrameTemplateWithInset")
-    self.settingsFrame:SetSize(320, 165)
-    self.settingsFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-
-    self.settingsFrame.title = self.settingsFrame:CreateFontString(nil, "OVERLAY")
-    self.settingsFrame.title:SetFontObject("GameFontHighlight")
-    local settingsTitleAnchor = self.settingsFrame.TitleBg or self.settingsFrame.TitleContainer or self.settingsFrame
-    self.settingsFrame.title:SetPoint("LEFT", settingsTitleAnchor, "LEFT", 5, 0)
-    self.settingsFrame.title:SetText("Fishing Helper Settings")
-
-    self.settingsFrame:SetMovable(true)
-    self.settingsFrame:EnableMouse(true)
-    self.settingsFrame:RegisterForDrag("LeftButton")
-    self.settingsFrame:SetScript("OnDragStart", self.settingsFrame.StartMoving)
-    self.settingsFrame:SetScript("OnDragStop", self.settingsFrame.StopMovingOrSizing)
-
-    -- Explicitly prevent settings frame from intercepting and consuming keyboard events
-    self.settingsFrame:EnableKeyboard(false)
-    self.settingsFrame:SetPropagateKeyboardInput(true)
-
-    if self.settingsFrame.CloseButton then
-        self.settingsFrame.CloseButton:SetScript("OnClick", function()
-            self.settingsFrame:Hide()
-        end)
-    end
-
-    -- Screen blocker to cancel binding mode when clicking outside the settings window
+    -- Screen blocker to cancel binding mode when clicking outside the frame
     local blocker = CreateFrame("Button", "FishingHelperSettingsBlocker", UIParent)
     blocker:SetAllPoints(UIParent)
-    blocker:SetFrameStrata("HIGH")
-    blocker:SetFrameLevel(1)
+    blocker:SetFrameStrata("MEDIUM")
+    blocker:SetFrameLevel(5)
     blocker:Hide()
 
-    self.settingsFrame:SetFrameStrata("HIGH")
-    self.settingsFrame:SetFrameLevel(2) -- Sits on top of the blocker
-
     blocker:SetScript("OnClick", function(blockerSelf)
-        if self.settingsFrame.castRow and self.settingsFrame.castRow.isBinding then
-            self.settingsFrame.castRow.isBinding = false
-            self.settingsFrame.castRow:EnableKeyboard(false)
-            self.settingsFrame.castRow:UpdateText()
+        if self.frame.castRow and self.frame.castRow.isBinding then
+            self.frame.castRow.isBinding = false
+            self.frame.castRow:EnableKeyboard(false)
+            self.frame.castRow:UpdateText()
         end
-        if self.settingsFrame.stopRow and self.settingsFrame.stopRow.isBinding then
-            self.settingsFrame.stopRow.isBinding = false
-            self.settingsFrame.stopRow:EnableKeyboard(false)
-            self.settingsFrame.stopRow:UpdateText()
+        if self.frame.stopRow and self.frame.stopRow.isBinding then
+            self.frame.stopRow.isBinding = false
+            self.frame.stopRow:EnableKeyboard(false)
+            self.frame.stopRow:UpdateText()
         end
         blockerSelf:Hide()
     end)
-    self.settingsFrame.blocker = blocker
+    self.frame.blocker = blocker
 
-    self.settingsFrame:HookScript("OnHide", function()
-        if blocker then
-            blocker:Hide()
-        end
-    end)
-
-    -- Helper function to create a row
     local function CreateKeybindRow(parent, labelText, command, yOffset)
         local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetPoint("TOPLEFT", parent, "TOPLEFT", 20, yOffset)
+        label:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, yOffset - 4)
         label:SetText(labelText)
 
         local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-        btn:SetSize(140, 22)
-        btn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -20, yOffset)
+        btn:SetSize(135, 22)
+        btn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -18, yOffset)
         btn:RegisterForClicks("AnyUp")
         btn:EnableMouseWheel(true)
 
-        -- Explicitly default keyboard settings to false
         btn:EnableKeyboard(false)
         btn:SetPropagateKeyboardInput(true)
 
@@ -557,7 +473,6 @@ function FH.UI:CreateSettingsFrame()
                     if parent.blocker then parent.blocker:Hide() end
                 end
             else
-                -- Cancel any other row's binding mode
                 if parent.castRow and parent.castRow ~= self and parent.castRow.isBinding then
                     parent.castRow.isBinding = false
                     parent.castRow:EnableKeyboard(false)
@@ -603,7 +518,6 @@ function FH.UI:CreateSettingsFrame()
 
             local finalKey = modifier .. key
 
-            -- Clear this command's existing keys
             local key1, key2 = GetBindingKey(command)
             if key1 then SetBinding(key1, nil) end
             if key2 then SetBinding(key2, nil) end
@@ -653,23 +567,73 @@ function FH.UI:CreateSettingsFrame()
         return btn
     end
 
-    self.settingsFrame.castRow = CreateKeybindRow(self.settingsFrame, "Cast Fishing Key:", "CLICK FishingHelperMainButton:LeftButton", -40)
-    self.settingsFrame.stopRow = CreateKeybindRow(self.settingsFrame, "Stop Fishing Key:", "CLICK FishingHelperStopButton:LeftButton", -70)
+    self.frame.castRow = CreateKeybindRow(self.frame, "Cast Fishing Key:", "CLICK FishingHelperMainButton:LeftButton", -182)
+    self.frame.stopRow = CreateKeybindRow(self.frame, "Stop Fishing Key:", "CLICK FishingHelperStopButton:LeftButton", -210)
 
-    -- Button to open WoW Keybindings menu
-    local openWoWBindingsBtn = CreateFrame("Button", "FishingHelperOpenWoWBindingsButton", self.settingsFrame, "UIPanelButtonTemplate")
-    openWoWBindingsBtn:SetSize(180, 22)
-    openWoWBindingsBtn:SetPoint("TOP", self.settingsFrame, "TOP", 0, -102)
-    openWoWBindingsBtn:SetText("Open WoW Keybindings")
-    openWoWBindingsBtn:SetScript("OnClick", function()
-        FH:OpenKeybindingsMenu()
+    local note = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    note:SetPoint("TOP", self.frame, "TOP", 0, -238)
+    note:SetText("Press ESC to clear a keybind.")
+
+    self.frame:HookScript("OnShow", function(f)
+        if f.castRow and f.castRow.UpdateText then
+            f.castRow:UpdateText()
+        end
+        if f.stopRow and f.stopRow.UpdateText then
+            f.stopRow:UpdateText()
+        end
+        if f.equipPoleCheck then
+            f.equipPoleCheck:SetChecked(FH.db and FH.db.equipFishingPole ~= false)
+        end
     end)
 
-    -- Instruction text
-    local note = self.settingsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    note:SetPoint("BOTTOM", self.settingsFrame, "BOTTOM", 0, 12)
-    note:SetText("Press ESC to clear keybind. Close when finished.")
+    self.frame:HookScript("OnHide", function(f)
+        if f.castRow and f.castRow.isBinding then
+            f.castRow.isBinding = false
+            f.castRow:EnableKeyboard(false)
+            f.castRow:UpdateText()
+        end
+        if f.stopRow and f.stopRow.isBinding then
+            f.stopRow.isBinding = false
+            f.stopRow:EnableKeyboard(false)
+            f.stopRow:UpdateText()
+        end
+        if f.blocker then
+            f.blocker:Hide()
+        end
+    end)
 
-    -- Hide by default upon creation
-    self.settingsFrame:Hide()
+    -- Minimap Button
+    if self.CreateMinimapButton then
+        self:CreateMinimapButton()
+    end
+
+    -- Hide by default
+    self.frame:Hide()
+
+    -- Initialize icons
+    self:UpdateAllIcons()
+end
+
+function FH.UI:UpdateAllIcons()
+    if self.slotPole then self.slotPole:UpdateIcon() end
+    if self.slotHat then self.slotHat:UpdateIcon() end
+    if self.slotGloves then self.slotGloves:UpdateIcon() end
+    if self.slotBoots then self.slotBoots:UpdateIcon() end
+    if self.slotLure then self.slotLure:UpdateIcon() end
+    self:UpdateLureCount()
+end
+
+function FH.UI:UpdateLureCount()
+    if not self.slotLure then return end
+    local countStr = ""
+    local lureID = FH.db.lureID
+    if lureID then
+        local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(lureID)) or (GetItemCount and GetItemCount(lureID)) or 0
+        if count > 0 then
+            countStr = tostring(count)
+        else
+            countStr = "|cFFFF00000|r"
+        end
+    end
+    self.slotLure.count:SetText(countStr)
 end

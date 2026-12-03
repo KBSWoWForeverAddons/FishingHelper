@@ -17,6 +17,7 @@ local defaultDB = {
         [16] = nil, -- Main Hand (INVSLOT_MAINHAND)
     },
     lureID = nil,
+    equipFishingPole = true,
     savedGear = {}, -- Used to restore previous gear
     minimapPos = 45 -- Minimap button angle in degrees
 }
@@ -214,9 +215,6 @@ function FH:OpenKeybindingsMenu()
         print("|cFFFF0000Fishing Helper:|r Cannot open Keybindings during combat.")
         return
     end
-    if FH.UI and FH.UI.settingsFrame and FH.UI.settingsFrame:IsShown() then
-        FH.UI.settingsFrame:Hide()
-    end
     if Settings and Settings.OpenToCategory and Settings.KEYBINDINGS_CATEGORY_ID then
         Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID)
     elseif SettingsPanel and SettingsPanel.OpenToCategory and Settings.KEYBINDINGS_CATEGORY_ID then
@@ -243,15 +241,6 @@ function SlashCmdList.FISHINGHELPER(msg, editbox)
             FH.UI:UpdateMinimapButton()
         end
         print("|cFF00FF00FishingHelper|r: Minimap button position reset to default (45°).")
-    elseif msg == "bind" or msg == "keybind" or msg == "keybinds" or msg == "settings" or msg == "keys" or msg == "keybinding" or msg == "keybindings" then
-        if FH.UI and FH.UI.CreateSettingsFrame then
-            if not FH.UI.settingsFrame then FH.UI:CreateSettingsFrame() end
-            if FH.UI.settingsFrame:IsShown() then
-                FH.UI.settingsFrame:Hide()
-            else
-                FH.UI.settingsFrame:Show()
-            end
-        end
     elseif msg == "wowbind" or msg == "wowkeybind" then
         FH:OpenKeybindingsMenu()
     else
@@ -267,29 +256,11 @@ end
 
 -- Addon Compartment Callbacks for WoW Forever
 function FishingHelper_OnAddonCompartmentClick(addonName, buttonName)
-    if buttonName == "RightButton" then
-        if not FH.UI.CreateSettingsFrame then return end
-        if not FH.UI.settingsFrame then
-            FH.UI:CreateSettingsFrame()
-        end
-        if FH.UI.settingsFrame:IsShown() then
-            FH.UI.settingsFrame:Hide()
+    if FH.UI and FH.UI.frame then
+        if FH.UI.frame:IsShown() then
+            FH.UI.frame:Hide()
         else
-            if FH.UI.settingsFrame.castRow then
-                FH.UI.settingsFrame.castRow:UpdateText()
-            end
-            if FH.UI.settingsFrame.stopRow then
-                FH.UI.settingsFrame.stopRow:UpdateText()
-            end
-            FH.UI.settingsFrame:Show()
-        end
-    else
-        if FH.UI and FH.UI.frame then
-            if FH.UI.frame:IsShown() then
-                FH.UI.frame:Hide()
-            else
-                FH.UI.frame:Show()
-            end
+            FH.UI.frame:Show()
         end
     end
 end
@@ -297,13 +268,44 @@ end
 function FishingHelper_OnAddonCompartmentEnter(addonName, button)
     GameTooltip:SetOwner(button, "ANCHOR_LEFT")
     GameTooltip:AddLine("Fishing Helper")
-    GameTooltip:AddLine("Left-Click to toggle UI.", 1, 1, 1)
-    GameTooltip:AddLine("Right-Click for Keybindings.", 1, 1, 1)
+    GameTooltip:AddLine("Click to toggle UI.", 1, 1, 1)
     GameTooltip:Show()
 end
 
 function FishingHelper_OnAddonCompartmentLeave(addonName, button)
     GameTooltip:Hide()
+end
+
+local validPoles = {
+    [19970] = true, -- Arcanite Fishing Pole
+    [25978] = true, -- Seth's Graphite Fishing Pole
+    [6367]  = true, -- Big Iron Fishing Pole
+    [19022] = true, -- Nat Pagle's Extreme Angler FC-5000
+    [4598]  = true, -- Goblin fishing pole
+    [6365]  = true, -- Strong Fishing Pole
+    [6366]  = true, -- Darkwood Fishing Pole
+    [6256]  = true, -- Fishing Pole
+    [12225] = true, -- Blump Family Fishing Pole
+}
+
+function FH:IsFishingPole(itemID)
+    if not itemID then return false end
+    if validPoles[itemID] then return true end
+    if C_Item and C_Item.GetItemInfoInstant then
+        local _, _, _, itemEquipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(itemID)
+        if itemEquipLoc == "INVTYPE_FISHINGPOLE" then return true end
+        if classID == 2 and subclassID == 20 then return true end
+    end
+    if C_Item and C_Item.GetItemInfo then
+        local _, _, _, _, _, _, itemSubType, _, itemEquipLoc = C_Item.GetItemInfo(itemID)
+        if itemEquipLoc == "INVTYPE_FISHINGPOLE" then return true end
+        if itemSubType == "Fishing Pole" or itemSubType == "Fishing Poles" then return true end
+    elseif _G.GetItemInfo then
+        local _, _, _, _, _, _, itemSubType, _, itemEquipLoc = _G.GetItemInfo(itemID)
+        if itemEquipLoc == "INVTYPE_FISHINGPOLE" then return true end
+        if itemSubType == "Fishing Pole" or itemSubType == "Fishing Poles" then return true end
+    end
+    return false
 end
 
 function FH:Initialize()
@@ -383,9 +385,10 @@ end
 
 function FH:IsWearingFishingGear()
     if not self.db or not self.db.outfit then return false end
+    local equipPole = (self.db.equipFishingPole ~= false)
     for slot, itemID in pairs(self.db.outfit) do
         local slotNum = tonumber(slot)
-        if slotNum and itemID then
+        if slotNum and itemID and (slotNum ~= 16 or equipPole) then
             local currentID = GetInventoryItemID("player", slotNum)
             if currentID and currentID == itemID then
                 return true
@@ -399,12 +402,13 @@ function FH:TrackNormalGear()
     if InCombatLockdown() or not self.db or not self.db.outfit then return end
     if self:IsWearingFishingGear() then return end
 
+    local equipPole = (self.db.equipFishingPole ~= false)
     self.db.savedGear = self.db.savedGear or {}
 
     -- Track current gear for all configured outfit slots
     for slot, itemID in pairs(self.db.outfit) do
         local slotNum = tonumber(slot)
-        if slotNum and itemID then
+        if slotNum and itemID and (slotNum ~= 16 or equipPole) then
             local currentID = GetInventoryItemID("player", slotNum)
             if currentID and currentID ~= itemID then
                 local link = GetInventoryItemLink("player", slotNum)
@@ -417,7 +421,7 @@ function FH:TrackNormalGear()
     end
 
     -- Also track off-hand (slot 17) if main-hand (slot 16) is a fishing slot
-    if self.db.outfit[16] then
+    if equipPole and self.db.outfit[16] then
         local currentMH = GetInventoryItemID("player", 16)
         if currentMH and currentMH ~= self.db.outfit[16] then
             local offhandID = GetInventoryItemID("player", 17)
@@ -434,10 +438,11 @@ end
 function FH:SaveCurrentGear()
     if InCombatLockdown() or not self.db or not self.db.outfit then return end
 
+    local equipPole = (self.db.equipFishingPole ~= false)
     self.db.savedGear = self.db.savedGear or {}
     for slot, itemID in pairs(self.db.outfit) do
         local slotNum = tonumber(slot)
-        if slotNum and itemID then
+        if slotNum and itemID and (slotNum ~= 16 or equipPole) then
             local currentID = GetInventoryItemID("player", slotNum)
             if currentID and currentID ~= itemID then
                 local link = GetInventoryItemLink("player", slotNum)
@@ -446,7 +451,7 @@ function FH:SaveCurrentGear()
         end
     end
 
-    if self.db.outfit[16] then
+    if equipPole and self.db.outfit[16] then
         local currentMH = GetInventoryItemID("player", 16)
         if currentMH and currentMH ~= self.db.outfit[16] then
             local offhandID = GetInventoryItemID("player", 17)
@@ -467,13 +472,14 @@ function FH:UpdateStopMacro()
     if InCombatLockdown() or not self.UI or not self.UI.stopButton then return end
 
     local isFishing = self:IsWearingFishingGear()
+    local equipPole = (self.db and self.db.equipFishingPole ~= false)
     local lines = {}
 
     if isFishing and self.db and self.db.savedGear then
         local sortedSlots = {}
         for slot, item in pairs(self.db.savedGear) do
             local slotNum = tonumber(slot)
-            if slotNum and item then
+            if slotNum and item and (equipPole or (slotNum ~= 16 and slotNum ~= 17)) then
                 table.insert(sortedSlots, slotNum)
             end
         end
@@ -506,6 +512,7 @@ function FH:UpdateMacro()
     if InCombatLockdown() then return end
     if not self.UI or not self.UI.mainButton then return end
 
+    local equipPole = (self.db.equipFishingPole ~= false)
     local needEquip = false
     local itemsToEquip = {}
     local anyOutfitConfigured = false
@@ -513,14 +520,15 @@ function FH:UpdateMacro()
 
     -- Check outfit
     for slot, itemID in pairs(self.db.outfit) do
-        if itemID then
+        local slotNum = tonumber(slot)
+        if itemID and slotNum and (slotNum ~= 16 or equipPole) then
             anyOutfitConfigured = true
-            local equippedID = GetInventoryItemID("player", slot)
+            local equippedID = GetInventoryItemID("player", slotNum)
             if equippedID ~= itemID then
                 needEquip = true
                 local name = GetItemNameOrID(itemID)
                 if name then
-                    table.insert(itemsToEquip, "/equipslot " .. slot .. " " .. name)
+                    table.insert(itemsToEquip, "/equipslot " .. slotNum .. " " .. name)
                     if not tooltipItem then tooltipItem = name end
                 end
             end
@@ -563,15 +571,21 @@ function FH:UpdateMacro()
         return
     end
 
+    local equippedMainHand = GetInventoryItemID("player", 16)
+    local hasPoleEquipped = equippedMainHand ~= nil and (
+        self:IsFishingPole(equippedMainHand)
+        or (equipPole and self.db.outfit[16] and equippedMainHand == self.db.outfit[16])
+    )
+
     -- We are equipped, so we enable auto loot.
-    if anyOutfitConfigured then
+    if anyOutfitConfigured or hasPoleEquipped then
         self:EnableAutoLoot()
     end
 
     -- Outfit is equipped. Check Lure.
     local lureID = self.db.lureID
     local recentlySucceeded = self.lastLureSuccess and (GetTime() - self.lastLureSuccess < 2.0)
-    if lureID and anyOutfitConfigured and not self.isApplyingLure and not recentlySucceeded then
+    if lureID and hasPoleEquipped and not self.isApplyingLure and not recentlySucceeded then
         local name = GetItemNameOrID(lureID)
         local itemCount = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(lureID) or (GetItemCount and GetItemCount(lureID)) or 0
         if name and itemCount > 0 then
@@ -644,7 +658,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         local slotID = ...
         if slotID == 16 then
             local currentItemID = GetInventoryItemID("player", 16)
-            if currentItemID ~= (FH.db and FH.db.outfit and FH.db.outfit[16]) then
+            local equipPole = (FH.db and FH.db.equipFishingPole ~= false)
+            local isConfiguredPole = equipPole and FH.db and FH.db.outfit and FH.db.outfit[16] and currentItemID == FH.db.outfit[16]
+            if not (FH:IsFishingPole(currentItemID) or isConfiguredPole) then
                 FH:RestoreAutoLoot()
             end
         end

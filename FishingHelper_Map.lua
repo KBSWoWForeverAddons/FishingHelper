@@ -418,8 +418,7 @@ local function CreateWorldMapIndicator()
         end
 
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("<Left-Click to toggle Fishing Helper>", 0.5, 0.5, 0.5)
-        GameTooltip:AddLine("<Right-Click for Keybindings>", 0.5, 0.5, 0.5)
+        GameTooltip:AddLine("<Click to toggle Fishing Helper>", 0.5, 0.5, 0.5)
         GameTooltip:Show()
     end)
 
@@ -430,22 +429,11 @@ local function CreateWorldMapIndicator()
     -- Click interaction
     indicator:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     indicator:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then
-            if FH.UI and FH.UI.CreateSettingsFrame then
-                if not FH.UI.settingsFrame then FH.UI:CreateSettingsFrame() end
-                if FH.UI.settingsFrame:IsShown() then
-                    FH.UI.settingsFrame:Hide()
-                else
-                    FH.UI.settingsFrame:Show()
-                end
-            end
-        else
-            if FH.UI and FH.UI.frame then
-                if FH.UI.frame:IsShown() then
-                    FH.UI.frame:Hide()
-                else
-                    FH.UI.frame:Show()
-                end
+        if FH.UI and FH.UI.frame then
+            if FH.UI.frame:IsShown() then
+                FH.UI.frame:Hide()
+            else
+                FH.UI.frame:Show()
             end
         end
     end)

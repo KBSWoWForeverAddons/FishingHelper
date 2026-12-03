@@ -5,12 +5,13 @@ Fishing Helper is a World of Warcraft addon designed to simplify the fishing exp
 ## Features
 
 - **One-Button Fishing**: A single macro button handles everything. Press it to automatically equip your configured fishing gear, apply a lure if needed, and cast the Fishing spell.
-- **Outfit Management**: Configure your fishing gear (Fishing Pole, Hat, Gloves, and Boots) via an intuitive graphical interface. Simply drag and drop items into the slots or select them from the popup menu.
-- **Lure Management**: Assign a specific lure (including classic lures and WoW Forever's *"Secret" Bait*) to auto-apply whenever your fishing pole lacks an active lure or enchant. The UI displays your current stock of that lure.
+- **Outfit Management**: Configure your fishing gear (Fishing Pole, Hat, Gloves, and Boots) via an intuitive graphical interface. Simply drag and drop items into the slots or select them from the popup menu (including items in your bags and gear you are currently wearing).
+- **Equip Fishing Pole Toggle**: An optional **Equip Fishing Pole** checkbox (checked by default) lets you disable automatic pole swapping to prevent accidentally equipping your fishing pole.
+- **Lure Management**: Assign a specific lure (including classic lures and WoW Forever's *"Secret" Bait*) to auto-apply whenever your currently equipped fishing pole lacks an active lure or enchant—even if the Pole slot is left empty or **Equip Fishing Pole** is unchecked. The UI displays your current stock of that lure.
 - **Quality-of-Life Sound**: Automatically increases the game's Master and SFX volume while you are actively channeling the Fishing spell, making it easier to hear the bobber splash. The volume is restored to its original level when you stop casting.
 - **Auto-Loot**: Automatically enables the game's Auto Loot feature when your fishing gear is equipped.
 - **Restore Previous State**: A convenient "Stop Fishing" button will unequip your fishing outfit, restore your previously equipped gear, and revert your Auto Loot setting.
-- **Minimap Keybindings Menu & Addon Compartment**: Right-click the minimap button to open a settings panel and configure your Cast Fishing and Stop Fishing keybinds directly. Supports keyboard keys, modifiers, mouse buttons (like Mouse Button 4/5), and the mouse scroll wheel. Also integrates directly into the modern Addon Compartment dropdown.
+- **Inline Keybindings, Minimap Button & Addon Compartment**: Configure your Cast Fishing and Stop Fishing keybinds directly on the main Fishing Helper panel (with a quick button for WoW Keybindings). Supports keyboard keys, modifiers, mouse buttons (like Mouse Button 4/5), and the mouse scroll wheel. Clicking the minimap button or Addon Compartment entry toggles the panel.
 - **World Map Fishing Level Display**: Displays the required Fishing skill to never miss catching a fish (0% getaway chance) directly at the top of the in-game map, right next to the area name drop-down menu. Includes a rich tooltip showing minimum cast skill, your character's current skill, catch status, and zone notes.
 
 ## Slash Commands
