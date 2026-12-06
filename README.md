@@ -14,6 +14,7 @@ Fishing Helper is a World of Warcraft addon designed to simplify the fishing exp
 - **Auto-Loot**: Automatically enables the game's Auto Loot feature when your fishing gear is equipped.
 - **Restore Previous State**: A convenient "Stop Fishing" button will unequip your fishing outfit, restore your previously equipped gear, and revert your Auto Loot setting.
 - **Inline Keybindings, Minimap Button & Addon Compartment**: Configure your Cast Fishing and Stop Fishing keybinds directly on the main Fishing Helper panel (with a quick button for WoW Keybindings). Supports keyboard keys, modifiers, mouse buttons (like Mouse Button 4/5), and the mouse scroll wheel. Clicking the minimap button or Addon Compartment entry toggles the panel.
+- **Quick Toggle Macro & Window Controls**: Drag or click the `/fh` macro button on the panel to place a global toggle macro on your action bar. The Fishing Helper window opens above other windows, moves to the front when clicked, and closes with Escape.
 - **World Map Fishing Level Display**: Displays the required Fishing skill to never miss catching a fish (0% getaway chance) directly at the top of the in-game map, right next to the area name drop-down menu. Includes a rich tooltip showing minimum cast skill, your character's current skill, catch status, and zone notes.
 
 ## Slash Commands

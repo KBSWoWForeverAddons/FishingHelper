@@ -222,10 +222,29 @@ function FH.UI:Initialize()
     local frameWidth = isForever and 365 or 345
     self.frame = CreateFrame("Frame", "FishingHelperFrame", UIParent, "BasicFrameTemplateWithInset")
     self.frame:SetSize(frameWidth, 375)
-    self.frame:SetFrameStrata("MEDIUM")
+    self.frame:SetFrameStrata("HIGH")
     self.frame:SetFrameLevel(10)
+    self.frame:SetToplevel(true)
     self.frame:EnableKeyboard(false)
     self.frame:SetPropagateKeyboardInput(true)
+
+    -- Register for Escape-to-close
+    if UISpecialFrames then
+        local alreadyRegistered = false
+        for _, name in ipairs(UISpecialFrames) do
+            if name == "FishingHelperFrame" then
+                alreadyRegistered = true
+                break
+            end
+        end
+        if not alreadyRegistered then
+            table.insert(UISpecialFrames, "FishingHelperFrame")
+        end
+    end
+
+    self.frame:HookScript("OnMouseDown", function(f)
+        if f.Raise then f:Raise() end
+    end)
 
     local pos = FH.db.framePosition or { point = "CENTER", relativePoint = "CENTER", xOfs = 0, yOfs = 0 }
     self.frame:SetPoint(pos.point, UIParent, pos.relativePoint, pos.xOfs, pos.yOfs)
@@ -249,7 +268,7 @@ function FH.UI:Initialize()
     -- Main Action Button (Secure)
     self.mainButton = CreateFrame("Button", "FishingHelperMainButton", self.frame, "SecureActionButtonTemplate")
     self.mainButton:SetSize(40, 40)
-    self.mainButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -46)
+    self.mainButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -32)
     self.mainButton:RegisterForClicks("AnyDown")
     self.mainButton:SetAttribute("type", "macro")
     self.mainButton:SetAttribute("type*", "macro")
@@ -303,9 +322,75 @@ function FH.UI:Initialize()
     end)
 
     -- Main Button Label
-    local mbLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local mbLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     mbLabel:SetPoint("LEFT", self.mainButton, "RIGHT", 10, 0)
     mbLabel:SetText("Drag this spell or\nbind a key to fish.")
+
+    -- Open UI Macro Button (Draggable)
+    self.openMacroButton = CreateFrame("Button", "FishingHelperOpenMacroButton", self.frame)
+    self.openMacroButton:SetSize(40, 40)
+    self.openMacroButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -82)
+
+    self.openMacroButton.icon = self.openMacroButton:CreateTexture("FishingHelperOpenMacroButtonIconTexture", "BACKGROUND")
+    self.openMacroButton.icon:SetAllPoints()
+    self.openMacroButton.icon:SetTexture("Interface\\Icons\\INV_Misc_Fish_02")
+
+    local openNormalTex = self.openMacroButton:CreateTexture(nil, "BORDER")
+    openNormalTex:SetAllPoints()
+    openNormalTex:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    self.openMacroButton:SetNormalTexture(openNormalTex)
+
+    local openPushedTex = self.openMacroButton:CreateTexture(nil, "ARTWORK")
+    openPushedTex:SetAllPoints()
+    openPushedTex:SetTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+    self.openMacroButton:SetPushedTexture(openPushedTex)
+
+    local openHighlightTex = self.openMacroButton:CreateTexture(nil, "HIGHLIGHT")
+    openHighlightTex:SetAllPoints()
+    openHighlightTex:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    openHighlightTex:SetBlendMode("ADD")
+    self.openMacroButton:SetHighlightTexture(openHighlightTex)
+
+    local function PickupOpenMacro()
+        if InCombatLockdown() then
+            print("|cFFFF0000Fishing Helper:|r Cannot create macro in combat. Try again when out of combat.")
+            return
+        end
+        local macroName = "FishHelperUI"
+        local macroIcon = "INV_Misc_Fish_02"
+        local fullText = "/fh"
+        local macroIndex = GetMacroIndexByName(macroName)
+
+        if macroIndex == 0 then
+            macroIndex = CreateMacro(macroName, macroIcon, fullText, false) -- try global first
+            if not macroIndex or macroIndex == 0 then
+                macroIndex = CreateMacro(macroName, macroIcon, fullText, true) -- fallback to per-character
+            end
+            if not macroIndex or macroIndex == 0 then
+                print("|cFFFF0000Fishing Helper:|r You have no free macro slots!")
+                return
+            end
+        else
+            EditMacro(macroIndex, macroName, macroIcon, fullText)
+        end
+        PickupMacro(macroName)
+    end
+
+    self.openMacroButton:RegisterForClicks("LeftButtonUp")
+    self.openMacroButton:RegisterForDrag("LeftButton")
+    self.openMacroButton:SetScript("OnDragStart", PickupOpenMacro)
+    self.openMacroButton:SetScript("OnClick", PickupOpenMacro)
+    self.openMacroButton:SetScript("OnEnter", function(btn)
+        GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Open Fishing Helper Macro")
+        GameTooltip:AddLine("Drag (or click) to place a global /fh macro on your action bar to toggle this window.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    self.openMacroButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local openMacroLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    openMacroLabel:SetPoint("LEFT", self.openMacroButton, "RIGHT", 10, 0)
+    openMacroLabel:SetText("Drag to bar to\nopen this window.")
 
     -- Fishing Skill Readout (Top Right)
     local skillBox = CreateFrame("Frame", "FishingHelperSkillBox", self.frame)
@@ -520,20 +605,16 @@ function FH.UI:Initialize()
     -- Screen blocker to cancel binding mode when clicking outside the frame
     local blocker = CreateFrame("Button", "FishingHelperSettingsBlocker", UIParent)
     blocker:SetAllPoints(UIParent)
-    blocker:SetFrameStrata("MEDIUM")
+    blocker:SetFrameStrata("HIGH")
     blocker:SetFrameLevel(5)
     blocker:Hide()
 
     blocker:SetScript("OnClick", function(blockerSelf)
         if self.frame.castRow and self.frame.castRow.isBinding then
-            self.frame.castRow.isBinding = false
-            self.frame.castRow:EnableKeyboard(false)
-            self.frame.castRow:UpdateText()
+            self.frame.castRow:StopBinding()
         end
         if self.frame.stopRow and self.frame.stopRow.isBinding then
-            self.frame.stopRow.isBinding = false
-            self.frame.stopRow:EnableKeyboard(false)
-            self.frame.stopRow:UpdateText()
+            self.frame.stopRow:StopBinding()
         end
         blockerSelf:Hide()
     end)
@@ -568,20 +649,26 @@ function FH.UI:Initialize()
             if SaveBindings then SaveBindings(set) end
         end
 
+        function btn:StopBinding(skipTextUpdate)
+            self.isBinding = false
+            self:EnableKeyboard(false)
+            if not InCombatLockdown() then
+                self:SetPropagateKeyboardInput(true)
+            end
+            if not skipTextUpdate then
+                self:UpdateText()
+            end
+            if parent.blocker then parent.blocker:Hide() end
+        end
+
         btn:UpdateText()
         btn.isBinding = false
 
         btn:SetScript("OnClick", function(self, button)
             if self.isBinding then
                 if button == "LeftButton" then
-                    self.isBinding = false
-                    self:EnableKeyboard(false)
-                    self:UpdateText()
-                    if parent.blocker then parent.blocker:Hide() end
+                    self:StopBinding()
                 else
-                    self.isBinding = false
-                    self:EnableKeyboard(false)
-
                     local mouseMap = {
                         RightButton = "BUTTON2",
                         MiddleButton = "BUTTON3",
@@ -602,24 +689,22 @@ function FH.UI:Initialize()
                     SetBinding(finalKey, command)
                     SaveKeyBindings()
 
-                    self:UpdateText()
-                    if parent.blocker then parent.blocker:Hide() end
+                    self:StopBinding()
                 end
             else
                 if parent.castRow and parent.castRow ~= self and parent.castRow.isBinding then
-                    parent.castRow.isBinding = false
-                    parent.castRow:EnableKeyboard(false)
-                    parent.castRow:UpdateText()
+                    parent.castRow:StopBinding()
                 end
                 if parent.stopRow and parent.stopRow ~= self and parent.stopRow.isBinding then
-                    parent.stopRow.isBinding = false
-                    parent.stopRow:EnableKeyboard(false)
-                    parent.stopRow:UpdateText()
+                    parent.stopRow:StopBinding()
                 end
 
                 self.isBinding = true
                 self:SetText("|cFF00FF00Press Key...|r")
                 self:EnableKeyboard(true)
+                if not InCombatLockdown() then
+                    self:SetPropagateKeyboardInput(false)
+                end
                 if parent.blocker then parent.blocker:Show() end
             end
         end)
@@ -631,16 +716,12 @@ function FH.UI:Initialize()
                 return
             end
 
-            self.isBinding = false
-            self:EnableKeyboard(false)
-
             if key == "ESCAPE" then
                 local key1, key2 = GetBindingKey(command)
                 if key1 then SetBinding(key1, nil) end
                 if key2 then SetBinding(key2, nil) end
                 SaveKeyBindings()
-                self:UpdateText()
-                if parent.blocker then parent.blocker:Hide() end
+                self:StopBinding()
                 return
             end
 
@@ -658,15 +739,11 @@ function FH.UI:Initialize()
             SetBinding(finalKey, command)
             SaveKeyBindings()
 
-            self:UpdateText()
-            if parent.blocker then parent.blocker:Hide() end
+            self:StopBinding()
         end)
 
         btn:SetScript("OnMouseWheel", function(self, delta)
             if not self.isBinding then return end
-
-            self.isBinding = false
-            self:EnableKeyboard(false)
 
             local keyName = delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN"
 
@@ -684,16 +761,12 @@ function FH.UI:Initialize()
             SetBinding(finalKey, command)
             SaveKeyBindings()
 
-            self:UpdateText()
-            if parent.blocker then parent.blocker:Hide() end
+            self:StopBinding()
         end)
 
         btn:SetScript("OnHide", function(self)
             if self.isBinding then
-                self.isBinding = false
-                self:EnableKeyboard(false)
-                self:UpdateText()
-                if parent.blocker then parent.blocker:Hide() end
+                self:StopBinding()
             end
         end)
 
@@ -708,6 +781,7 @@ function FH.UI:Initialize()
     note:SetText("Press ESC to clear a keybind.")
 
     self.frame:HookScript("OnShow", function(f)
+        if f.Raise then f:Raise() end
         if f.castRow and f.castRow.UpdateText then
             f.castRow:UpdateText()
         end
@@ -727,14 +801,10 @@ function FH.UI:Initialize()
 
     self.frame:HookScript("OnHide", function(f)
         if f.castRow and f.castRow.isBinding then
-            f.castRow.isBinding = false
-            f.castRow:EnableKeyboard(false)
-            f.castRow:UpdateText()
+            f.castRow:StopBinding()
         end
         if f.stopRow and f.stopRow.isBinding then
-            f.stopRow.isBinding = false
-            f.stopRow:EnableKeyboard(false)
-            f.stopRow:UpdateText()
+            f.stopRow:StopBinding()
         end
         if f.blocker then
             f.blocker:Hide()

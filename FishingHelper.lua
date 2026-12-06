@@ -553,6 +553,16 @@ local LURE_SKILL_BONUSES = {
     [6522]  = 25,  -- Shiny Bauble
 }
 
+local LURE_NAME_BONUSES = {
+    ["aquadynamic fish attractor"] = 100,
+    ["sharpened fish hook"]        = 100,
+    ["flesh eating worm"]          = 75,
+    ["aquadynamic fish lens"]      = 75,
+    ["bright baubles"]             = 75,
+    ["nightcrawlers"]              = 50,
+    ["shiny bauble"]               = 25,
+}
+
 local scanTooltip = nil
 local function GetScanTooltip()
     if scanTooltip then return scanTooltip end
@@ -747,24 +757,33 @@ local function GetActiveMainHandLureBonus(apiMod, currentGearMod, currentFoodMod
         local isTempEnchant = lower:find("%(%d+%s*min%)")
             or lower:find("%(%d+%s*sec%)")
             or lower:find("%(%d+%s*hour%)")
-        if isTempEnchant and lower:find("fishing", 1, true) then
-            local num = MatchFishingBonusInText(lower, "lure")
-            if num and num > 0 then
-                return num
+        if isTempEnchant then
+            if lower:find("fishing", 1, true) then
+                local num = MatchFishingBonusInText(lower, "lure")
+                if num and num > 0 then
+                    return num
+                end
+            end
+            for lureName, bonus in pairs(LURE_NAME_BONUSES) do
+                if lower:find(lureName, 1, true) then
+                    return bonus
+                end
             end
         end
     end
 
-    local remainingApiMod = math.max(0, (apiMod or 0) - (currentGearMod or 0) - (currentFoodMod or 0))
-    if remainingApiMod <= 0 then
-        return 0
+    if FH.db and FH.db.lureID then
+        local configuredBonus = LURE_SKILL_BONUSES[FH.db.lureID]
+            or ParseFishingBonusFromLines(GetItemOrBagTooltipLines(FH.db.lureID), "lure")
+            or 0
+        if configuredBonus > 0 and (apiMod or 0) > 0 then
+            if (apiMod or 0) >= configuredBonus or ((apiMod or 0) - (currentFoodMod or 0)) >= configuredBonus then
+                return configuredBonus
+            end
+        end
     end
 
-    if FH.db and FH.db.lureID and LURE_SKILL_BONUSES[FH.db.lureID] and LURE_SKILL_BONUSES[FH.db.lureID] <= remainingApiMod then
-        return LURE_SKILL_BONUSES[FH.db.lureID]
-    end
-
-    return remainingApiMod
+    return math.max(0, (apiMod or 0) - (currentGearMod or 0) - (currentFoodMod or 0))
 end
 
 function FH:GetActiveFoodBonus()
