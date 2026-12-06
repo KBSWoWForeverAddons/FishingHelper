@@ -17,6 +17,9 @@ local defaultDB = {
         [16] = nil, -- Main Hand (INVSLOT_MAINHAND)
     },
     lureID = nil,
+    foodID = nil,
+    foodFilterFishingOnly = true,
+    lureReplaceSeconds = 20,
     equipFishingPole = true,
     savedGear = {}, -- Used to restore previous gear
     minimapPos = 45 -- Minimap button angle in degrees
@@ -202,6 +205,7 @@ frame:RegisterEvent("BAG_UPDATE")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+frame:RegisterEvent("SKILL_LINES_CHANGED")
 frame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
 frame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP")
 frame:RegisterEvent("UNIT_SPELLCAST_START")
@@ -209,6 +213,236 @@ frame:RegisterEvent("UNIT_SPELLCAST_STOP")
 frame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 frame:RegisterEvent("UNIT_SPELLCAST_FAILED")
 frame:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
+if frame.RegisterUnitEvent then
+    frame:RegisterUnitEvent("UNIT_AURA", "player")
+    frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
+else
+    frame:RegisterEvent("UNIT_AURA")
+    frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
+end
+
+local function IsSecretValue(val)
+    return issecretvalue and issecretvalue(val)
+end
+
+function FH:IsForever()
+    if WOW_PROJECT_ID then
+        if WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT then
+            return true
+        end
+        if WOW_PROJECT_ID == 18 then
+            return true
+        end
+    end
+    if GetBuildInfo then
+        local _, _, _, interfaceVersion = GetBuildInfo()
+        if type(interfaceVersion) == "number" and interfaceVersion >= 16000 and interfaceVersion < 17000 then
+            return true
+        end
+    end
+    return false
+end
+
+local validFishingFoods = {
+    [6316]  = true, -- Loch Frenzy Delight
+    [5476]  = true, -- Fillet of Frenzy
+    [4593]  = true, -- Bristle Whisker Catfish
+    [4594]  = true, -- Rockscale Cod
+    [13930] = true, -- Filet of Redgill
+    [8957]  = true, -- Spinefin Halibut
+}
+
+local function TooltipDataHasFishing(tooltipData)
+    if not tooltipData or type(tooltipData) ~= "table" or not tooltipData.lines then
+        return false, false
+    end
+    local hasReadableText = false
+    for _, line in ipairs(tooltipData.lines) do
+        if line then
+            for _, field in ipairs({ line.leftText, line.rightText }) do
+                if type(field) == "string" and not IsSecretValue(field) and field ~= "" then
+                    hasReadableText = true
+                    if field:lower():find("fishing", 1, true) then
+                        return true, true
+                    end
+                end
+            end
+        end
+    end
+    return false, hasReadableText
+end
+
+function FH:IsFishingFood(itemID)
+    if not itemID then return false end
+    if validFishingFoods[itemID] then return true end
+    if C_Item and C_Item.GetItemInfoInstant and C_TooltipInfo and C_TooltipInfo.GetItemByID then
+        local ok, _, _, _, _, _, classID, subclassID = pcall(C_Item.GetItemInfoInstant, itemID)
+        if ok and classID == 0 and subclassID == 5 then
+            local tipOk, tooltipData = pcall(C_TooltipInfo.GetItemByID, itemID)
+            if tipOk and tooltipData then
+                local hasFishing = TooltipDataHasFishing(tooltipData)
+                if hasFishing then return true end
+            end
+        end
+    end
+    return false
+end
+
+function FH:IsAnyFood(itemID)
+    if not itemID then return false end
+    if self:IsFishingFood(itemID) then return true end
+
+    local ok, classID, subclassID
+    if C_Item and C_Item.GetItemInfoInstant then
+        ok, _, _, _, _, _, classID, subclassID = pcall(C_Item.GetItemInfoInstant, itemID)
+    elseif _G.GetItemInfoInstant then
+        ok, _, _, _, _, _, classID, subclassID = pcall(_G.GetItemInfoInstant, itemID)
+    end
+    if not ok or classID ~= 0 or subclassID ~= 5 then
+        return false
+    end
+
+    if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+        local tipOk, tooltipData = pcall(C_TooltipInfo.GetItemByID, itemID)
+        if tipOk and type(tooltipData) == "table" and tooltipData.lines then
+            for _, line in ipairs(tooltipData.lines) do
+                if line then
+                    for _, field in ipairs({ line.leftText, line.rightText }) do
+                        if type(field) == "string" and not IsSecretValue(field) and field ~= "" then
+                            local lower = field:lower()
+                            if lower:find("well fed", 1, true)
+                                or lower:find("if you spend at least", 1, true)
+                                or lower:find("also increases", 1, true)
+                                or lower:find("increases your", 1, true)
+                                or lower:find("increase your", 1, true)
+                                or lower:find("for %d+ min")
+                                or lower:find("for %d+ hour")
+                            then
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return false
+end
+
+function FH:GetFoodBuffState()
+    if InCombatLockdown and InCombatLockdown() then
+        return false, false, nil
+    end
+
+    local hasFishingFoodBuff = false
+    local isEating = false
+    local wellFedExp = nil
+
+    for i = 1, 40 do
+        local auraName, expTime
+        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+            local ok, auraData = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok or not auraData then break end
+            if type(auraData.name) == "string" and not IsSecretValue(auraData.name) then
+                auraName = auraData.name
+            end
+            if type(auraData.expirationTime) == "number" and not IsSecretValue(auraData.expirationTime) then
+                expTime = auraData.expirationTime
+            end
+        elseif UnitBuff then
+            local ok, name, _, _, _, _, expirationTime = pcall(UnitBuff, "player", i)
+            if not ok or not name then break end
+            if type(name) == "string" and not IsSecretValue(name) then
+                auraName = name
+            end
+            if type(expirationTime) == "number" and not IsSecretValue(expirationTime) then
+                expTime = expirationTime
+            end
+        else
+            break
+        end
+
+        if auraName == "Food" or auraName == "Food & Drink" then
+            isEating = true
+        elseif auraName == "Well Fed" then
+            local isFishingWellFed = false
+            local configuredIsFishingFood = self.db and self.db.foodID and self:IsFishingFood(self.db.foodID)
+
+            if C_TooltipInfo then
+                local tipOk, tooltipData
+                if C_TooltipInfo.GetUnitBuff then
+                    tipOk, tooltipData = pcall(C_TooltipInfo.GetUnitBuff, "player", i)
+                elseif C_TooltipInfo.GetUnitAura then
+                    tipOk, tooltipData = pcall(C_TooltipInfo.GetUnitAura, "player", i, "HELPFUL")
+                end
+                if tipOk and tooltipData then
+                    local hasFishing, hasReadable = TooltipDataHasFishing(tooltipData)
+                    if hasReadable and configuredIsFishingFood then
+                        isFishingWellFed = hasFishing
+                    else
+                        isFishingWellFed = true
+                    end
+                else
+                    isFishingWellFed = true
+                end
+            else
+                isFishingWellFed = true
+            end
+
+            if isFishingWellFed then
+                hasFishingFoodBuff = true
+                wellFedExp = expTime
+            end
+        end
+    end
+
+    return hasFishingFoodBuff, isEating, wellFedExp
+end
+
+function FH:CheckFoodBuffTransition(silent)
+    if not self:IsForever() then return end
+
+    local hasBuff, isEating, expTime = self:GetFoodBuffState()
+
+    if isEating then
+        self.isEatingFood = true
+        self.wasEatingFood = true
+        self.lastEatingTime = GetTime()
+    else
+        self.isEatingFood = false
+    end
+
+    local newlyApplied = hasBuff and (
+        not self.hadFishingFoodBuff
+        or (expTime and self.lastFoodBuffExpiration and expTime > (self.lastFoodBuffExpiration + 30))
+    )
+
+    if newlyApplied and not silent and (self.wasEatingFood or (self.lastEatingTime and (GetTime() - self.lastEatingTime) < 25)) then
+        self.wasEatingFood = false
+        self.lastEatingTime = nil
+
+        print("|cFF00FF00Fishing Helper:|r Food buff applied!")
+        if RaidNotice_AddMessage and RaidWarningFrame then
+            local color = (ChatTypeInfo and ChatTypeInfo["RAID_WARNING"]) or { r = 1, g = 0.82, b = 0 }
+            pcall(RaidNotice_AddMessage, RaidWarningFrame, "Food Buff Applied!", color)
+        elseif UIErrorsFrame and UIErrorsFrame.AddMessage then
+            UIErrorsFrame:AddMessage("Food Buff Applied!", 0.2, 1.0, 0.2)
+        end
+
+        if PlaySound then
+            local soundID = (SOUNDKIT and (SOUNDKIT.READY_CHECK or SOUNDKIT.IG_QUEST_LIST_COMPLETE)) or 8960
+            pcall(PlaySound, soundID, "Master")
+        end
+    end
+
+    self.hadFishingFoodBuff = hasBuff
+    self.lastFoodBuffExpiration = expTime
+
+    if self.UpdateMacro then
+        self:UpdateMacro()
+    end
+end
 
 function FH:OpenKeybindingsMenu()
     if InCombatLockdown and InCombatLockdown() then
@@ -308,6 +542,472 @@ function FH:IsFishingPole(itemID)
     return false
 end
 
+local LURE_SKILL_BONUSES = {
+    [6533]  = 100, -- Aquadynamic Fish Attractor
+    [34861] = 100, -- Sharpened Fish Hook
+    [7307]  = 75,  -- Flesh Eating Worm
+    [6811]  = 75,  -- Aquadynamic Fish Lens
+    [6532]  = 75,  -- Bright Baubles
+    [6530]  = 50,  -- Nightcrawlers
+    [6529]  = 25,  -- Shiny Bauble
+    [6522]  = 25,  -- Shiny Bauble
+}
+
+local scanTooltip = nil
+local function GetScanTooltip()
+    if scanTooltip then return scanTooltip end
+    scanTooltip = CreateFrame("GameTooltip", "FishingHelperScanTooltip", nil, "GameTooltipTemplate")
+    scanTooltip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    return scanTooltip
+end
+
+local function GetTooltipLines(kind, arg1, arg2)
+    local lines = {}
+
+    if C_TooltipInfo then
+        local ok, tooltipData
+        if kind == "inventory" and C_TooltipInfo.GetInventoryItem then
+            ok, tooltipData = pcall(C_TooltipInfo.GetInventoryItem, "player", arg1)
+        elseif kind == "bag" and C_TooltipInfo.GetBagItem then
+            ok, tooltipData = pcall(C_TooltipInfo.GetBagItem, arg1, arg2)
+        elseif kind == "item" and C_TooltipInfo.GetItemByID then
+            ok, tooltipData = pcall(C_TooltipInfo.GetItemByID, arg1)
+        end
+        if ok and type(tooltipData) == "table" and tooltipData.lines then
+            for _, line in ipairs(tooltipData.lines) do
+                if line then
+                    for _, field in ipairs({ line.leftText, line.rightText }) do
+                        if type(field) == "string" and not IsSecretValue(field) and field ~= "" then
+                            table.insert(lines, field)
+                        end
+                    end
+                end
+            end
+            if #lines > 0 then
+                return lines
+            end
+        end
+    end
+
+    local tip = GetScanTooltip()
+    tip:ClearLines()
+    if kind == "inventory" then
+        tip:SetInventoryItem("player", arg1)
+    elseif kind == "bag" then
+        tip:SetBagItem(arg1, arg2)
+    elseif kind == "item" then
+        tip:SetItemByID(arg1)
+    end
+
+    local numLines = tip:NumLines() or 0
+    for i = 1, numLines do
+        local left = _G["FishingHelperScanTooltipTextLeft" .. i]
+        if left and left.GetText then
+            local text = left:GetText()
+            if type(text) == "string" and not IsSecretValue(text) and text ~= "" then
+                table.insert(lines, text)
+            end
+        end
+        local right = _G["FishingHelperScanTooltipTextRight" .. i]
+        if right and right.GetText then
+            local text = right:GetText()
+            if type(text) == "string" and not IsSecretValue(text) and text ~= "" then
+                table.insert(lines, text)
+            end
+        end
+    end
+
+    return lines
+end
+
+local function MatchFishingBonusInText(lower, mode)
+    local val = lower:match("%+(%d+)%s+fishing")
+        or lower:match("fishing%s+skill%s*:?%s*%+(%d+)")
+        or lower:match("fishing%s*:?%s*%+(%d+)")
+        or lower:match("fishing%s+skill%s+by%s+(%d+)")
+        or lower:match("fishing%s+by%s+(%d+)")
+    if not val and (mode == "lure" or mode == "food") then
+        val = lower:match("(%d+)%s+fishing%s+skill")
+            or lower:match("(%d+)%s+fishing")
+    end
+    return tonumber(val)
+end
+
+local function ParseFishingBonusFromLines(lines, mode)
+    if not lines then return 0 end
+    local total = 0
+
+    for _, text in ipairs(lines) do
+        local lower = text:lower()
+        local skip = false
+
+        if lower == "" or lower:find("requires", 1, true) or lower:find("need ", 1, true) then
+            skip = true
+        elseif mode == "gear" then
+            if lower:match("^use:") then
+                skip = true
+            elseif lower:find("%(%d+%s*min%)") or lower:find("%(%d+%s*sec%)") or lower:find("%(%d+%s*hour%)") then
+                skip = true
+            end
+        end
+
+        if not skip and lower:find("fishing", 1, true) then
+            local num = MatchFishingBonusInText(lower, mode)
+            if num and num > 0 then
+                if mode == "gear" then
+                    total = total + num
+                else
+                    return num
+                end
+            end
+        end
+    end
+
+    return total
+end
+
+local function FindItemInBags(itemID)
+    if not itemID then return nil, nil end
+    local numBags = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
+    for bag = 0, numBags do
+        local numSlots = (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerNumSlots(bag))
+            or (_G.GetContainerNumSlots and _G.GetContainerNumSlots(bag))
+            or 0
+        for slot = 1, numSlots do
+            local id = (C_Container and C_Container.GetContainerItemID and C_Container.GetContainerItemID(bag, slot))
+                or (_G.GetContainerItemID and _G.GetContainerItemID(bag, slot))
+            if id == itemID then
+                return bag, slot
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function GetItemOrBagTooltipLines(itemID)
+    if not itemID then return {} end
+    local bag, slot = FindItemInBags(itemID)
+    if bag and slot then
+        return GetTooltipLines("bag", bag, slot)
+    end
+    return GetTooltipLines("item", itemID)
+end
+
+local function GetGearSlotBonus(slotID, itemID)
+    if not itemID then return 0 end
+    local equippedID = GetInventoryItemID("player", slotID)
+    if equippedID == itemID then
+        return ParseFishingBonusFromLines(GetTooltipLines("inventory", slotID), "gear")
+    end
+    local bag, slot = FindItemInBags(itemID)
+    if bag and slot then
+        return ParseFishingBonusFromLines(GetTooltipLines("bag", bag, slot), "gear")
+    end
+    return ParseFishingBonusFromLines(GetTooltipLines("item", itemID), "gear")
+end
+
+local function GetEquippedSlotBonus(slotID)
+    local equippedID = GetInventoryItemID("player", slotID)
+    if not equippedID then return 0 end
+    return ParseFishingBonusFromLines(GetTooltipLines("inventory", slotID), "gear")
+end
+
+local function HasActiveMainHandLure()
+    local equippedMainHand = GetInventoryItemID("player", 16)
+    local hasPoleEquipped = equippedMainHand ~= nil and (
+        FH:IsFishingPole(equippedMainHand)
+        or (FH.db and FH.db.outfit and FH.db.outfit[16] and equippedMainHand == FH.db.outfit[16])
+    )
+    if not hasPoleEquipped then
+        return false
+    end
+
+    if C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo then
+        local mh = C_PaperDollInfo.GetTemporaryEnchantmentInfo(INVSLOT_MAINHAND or 16)
+        if mh and (mh.remainingTimeMs == nil or mh.remainingTimeMs > 0) then
+            return true
+        end
+    elseif GetWeaponEnchantInfo then
+        local hasMainHandEnchant = GetWeaponEnchantInfo()
+        if hasMainHandEnchant then
+            return true
+        end
+    end
+    return false
+end
+
+local function GetActiveMainHandLureBonus(apiMod, currentGearMod, currentFoodMod)
+    if not HasActiveMainHandLure() then
+        return 0
+    end
+
+    local lines = GetTooltipLines("inventory", INVSLOT_MAINHAND or 16)
+    for _, text in ipairs(lines) do
+        local lower = text:lower()
+        local isTempEnchant = lower:find("%(%d+%s*min%)")
+            or lower:find("%(%d+%s*sec%)")
+            or lower:find("%(%d+%s*hour%)")
+        if isTempEnchant and lower:find("fishing", 1, true) then
+            local num = MatchFishingBonusInText(lower, "lure")
+            if num and num > 0 then
+                return num
+            end
+        end
+    end
+
+    local remainingApiMod = math.max(0, (apiMod or 0) - (currentGearMod or 0) - (currentFoodMod or 0))
+    if remainingApiMod <= 0 then
+        return 0
+    end
+
+    if FH.db and FH.db.lureID and LURE_SKILL_BONUSES[FH.db.lureID] and LURE_SKILL_BONUSES[FH.db.lureID] <= remainingApiMod then
+        return LURE_SKILL_BONUSES[FH.db.lureID]
+    end
+
+    return remainingApiMod
+end
+
+function FH:GetActiveFoodBonus()
+    if not self:IsForever() then
+        return 0
+    end
+
+    local hasBuff = self:GetFoodBuffState()
+    if not hasBuff then
+        return 0
+    end
+
+    for i = 1, 40 do
+        local auraName
+        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+            local ok, auraData = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok or not auraData then break end
+            if type(auraData.name) == "string" and not IsSecretValue(auraData.name) then
+                auraName = auraData.name
+            end
+        elseif UnitBuff then
+            local ok, name = pcall(UnitBuff, "player", i)
+            if not ok or not name then break end
+            if type(name) == "string" and not IsSecretValue(name) then
+                auraName = name
+            end
+        else
+            break
+        end
+
+        if auraName == "Well Fed" then
+            local lines = {}
+            if C_TooltipInfo then
+                local tipOk, tooltipData
+                if C_TooltipInfo.GetUnitBuff then
+                    tipOk, tooltipData = pcall(C_TooltipInfo.GetUnitBuff, "player", i)
+                elseif C_TooltipInfo.GetUnitAura then
+                    tipOk, tooltipData = pcall(C_TooltipInfo.GetUnitAura, "player", i, "HELPFUL")
+                end
+                if tipOk and type(tooltipData) == "table" and tooltipData.lines then
+                    for _, line in ipairs(tooltipData.lines) do
+                        if line then
+                            for _, field in ipairs({ line.leftText, line.rightText }) do
+                                if type(field) == "string" and not IsSecretValue(field) and field ~= "" then
+                                    table.insert(lines, field)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+
+            if #lines == 0 then
+                local tip = GetScanTooltip()
+                tip:ClearLines()
+                if tip.SetUnitBuff then
+                    pcall(tip.SetUnitBuff, tip, "player", i)
+                elseif tip.SetUnitAura then
+                    pcall(tip.SetUnitAura, tip, "player", i, "HELPFUL")
+                end
+                local numLines = tip:NumLines() or 0
+                for lineIdx = 1, numLines do
+                    local left = _G["FishingHelperScanTooltipTextLeft" .. lineIdx]
+                    if left and left.GetText then
+                        local text = left:GetText()
+                        if type(text) == "string" and not IsSecretValue(text) and text ~= "" then
+                            table.insert(lines, text)
+                        end
+                    end
+                end
+            end
+
+            local bonus = ParseFishingBonusFromLines(lines, "food")
+            if bonus and bonus > 0 then
+                return bonus
+            end
+        end
+    end
+
+    if self.db and self.db.foodID then
+        local fallbackBonus = ParseFishingBonusFromLines(GetItemOrBagTooltipLines(self.db.foodID), "food")
+        if fallbackBonus and fallbackBonus > 0 then
+            return fallbackBonus
+        end
+    end
+
+    return 0
+end
+
+function FH:GetFishingSkill()
+    local foundBase, foundMod, foundMax
+
+    -- Method 1: GetProfessions / GetProfessionInfo (Modern / Classic Forever)
+    if GetProfessions and GetProfessionInfo then
+        local ok, p1, p2, archaeology, fishing, cooking, firstAid = pcall(GetProfessions)
+        if ok then
+            local indexes = { fishing, p1, p2, cooking, firstAid, archaeology }
+            for _, idx in pairs(indexes) do
+                if type(idx) == "number" then
+                    local cOK, name, _, rank, maxRank, _, _, _, modifier = pcall(GetProfessionInfo, idx)
+                    if cOK and name and (name == "Fishing" or name:lower():find("fish")) then
+                        foundBase = tonumber(rank) or 0
+                        foundMod = tonumber(modifier) or 0
+                        foundMax = tonumber(maxRank) or 0
+                        if foundMod ~= 0 then
+                            return foundBase + foundMod, foundBase, foundMod, foundMax
+                        end
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    -- Method 2: GetSkillLineInfo (Classic Era / TBC, or modifier fallback)
+    if GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() do
+            local name, header, _, rank, _, modifier, maxRank = GetSkillLineInfo(i)
+            if not header and name and (name == "Fishing" or name:lower():find("fish")) then
+                local base = tonumber(rank) or 0
+                local mod = tonumber(modifier) or 0
+                local maxR = tonumber(maxRank) or 0
+                if foundBase then
+                    if mod ~= 0 then
+                        return foundBase + mod, foundBase, mod, foundMax
+                    end
+                else
+                    return base + mod, base, mod, maxR
+                end
+            end
+        end
+    end
+
+    if foundBase then
+        return foundBase + foundMod, foundBase, foundMod, foundMax
+    end
+
+    return 0, 0, 0, 0
+end
+
+function FH:GetPotentialFishingSkill()
+    local total, base, mod, maxRank = self:GetFishingSkill()
+    local missingItems = {}
+
+    local currentGearMod = 0
+    local potentialGearMod = 0
+    local equipPole = (not self.db) or (self.db.equipFishingPole ~= false)
+    local slots = {
+        { 16, "Pole" },
+        { 1,  "Hat" },
+        { 10, "Gloves" },
+        { 8,  "Boots" },
+    }
+    for _, entry in ipairs(slots) do
+        local slotID, category = entry[1], entry[2]
+        local eqBonus = GetEquippedSlotBonus(slotID)
+        currentGearMod = currentGearMod + eqBonus
+
+        local configuredID = self.db and self.db.outfit and self.db.outfit[slotID]
+        if configuredID and (slotID ~= 16 or equipPole) then
+            local cfgBonus = GetGearSlotBonus(slotID, configuredID)
+            potentialGearMod = potentialGearMod + cfgBonus
+            local equippedID = GetInventoryItemID("player", slotID)
+            local delta = cfgBonus - eqBonus
+            if equippedID ~= configuredID and delta > 0 then
+                table.insert(missingItems, {
+                    category = category,
+                    name = GetItemNameOrID(configuredID) or category,
+                    bonus = delta,
+                    itemID = configuredID,
+                })
+            end
+        else
+            potentialGearMod = potentialGearMod + eqBonus
+        end
+    end
+
+    local isForever = self:IsForever()
+    local currentFoodMod = self:GetActiveFoodBonus()
+    local foodID = isForever and self.db and self.db.foodID or nil
+    local foodName = foodID and (GetItemNameOrID(foodID) or "Food") or nil
+    local configuredFoodBonus = foodID and ParseFishingBonusFromLines(GetItemOrBagTooltipLines(foodID), "food") or 0
+    local potentialFoodMod = math.max(currentFoodMod, configuredFoodBonus)
+    if potentialFoodMod > currentFoodMod and foodID then
+        table.insert(missingItems, {
+            category = "Food",
+            name = foodName,
+            bonus = potentialFoodMod - currentFoodMod,
+            itemID = foodID,
+        })
+    end
+
+    local currentLureMod = GetActiveMainHandLureBonus(mod, currentGearMod, currentFoodMod)
+    local lureID = self.db and self.db.lureID or nil
+    local lureName = lureID and (GetItemNameOrID(lureID) or "Lure") or nil
+    local configuredLureBonus = 0
+    if lureID then
+        configuredLureBonus = LURE_SKILL_BONUSES[lureID]
+            or ParseFishingBonusFromLines(GetItemOrBagTooltipLines(lureID), "lure")
+            or 0
+    end
+    local potentialLureMod = math.max(currentLureMod, configuredLureBonus)
+    if potentialLureMod > currentLureMod and lureID then
+        table.insert(missingItems, {
+            category = "Lure",
+            name = lureName,
+            bonus = potentialLureMod - currentLureMod,
+            itemID = lureID,
+        })
+    end
+
+    local accountedCurrentMod = currentGearMod + currentFoodMod + currentLureMod
+    local otherMod = math.max(0, mod - accountedCurrentMod)
+    local effectiveCurrentMod = accountedCurrentMod + otherMod
+    local effectiveCurrentTotal = base + effectiveCurrentMod
+
+    local gearDelta = math.max(0, potentialGearMod - currentGearMod)
+    local foodDelta = math.max(0, potentialFoodMod - currentFoodMod)
+    local lureDelta = math.max(0, potentialLureMod - currentLureMod)
+    local missingDelta = gearDelta + foodDelta + lureDelta
+
+    return {
+        base = base,
+        maxRank = maxRank,
+        currentMod = effectiveCurrentMod,
+        currentTotal = effectiveCurrentTotal,
+        potentialMod = effectiveCurrentMod + missingDelta,
+        potentialTotal = effectiveCurrentTotal + missingDelta,
+        missingDelta = missingDelta,
+        missingItems = missingItems,
+        currentGearMod = currentGearMod,
+        potentialGearMod = potentialGearMod,
+        currentFoodMod = currentFoodMod,
+        potentialFoodMod = potentialFoodMod,
+        currentLureMod = currentLureMod,
+        potentialLureMod = potentialLureMod,
+        otherMod = otherMod,
+        showFood = isForever or currentFoodMod > 0 or potentialFoodMod > 0,
+        lureName = lureName,
+        foodName = foodName,
+    }
+end
+
 function FH:Initialize()
     if not FishingHelperDB then
         FishingHelperDB = CopyTable(defaultDB)
@@ -340,6 +1040,13 @@ function FH:Initialize()
                     if FH.UpdateStopMacro then
                         FH:UpdateStopMacro()
                     end
+                end
+            end
+            if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
+                local hasLure = HasActiveMainHandLure()
+                if hasLure ~= FH.lastHadMainHandLure then
+                    FH.lastHadMainHandLure = hasLure
+                    FH.UI:UpdateSkillDisplay()
                 end
             end
         end
@@ -582,7 +1289,29 @@ function FH:UpdateMacro()
         self:EnableAutoLoot()
     end
 
-    -- Outfit is equipped. Check Lure.
+    -- Outfit is equipped. Check Fishing Food (WoW Forever only, before Lure).
+    if self:IsForever() and self.db.foodID and hasPoleEquipped then
+        local foodID = self.db.foodID
+        local hasBuff, isEating = self:GetFoodBuffState()
+        if not hasBuff then
+            local foodName = GetItemNameOrID(foodID)
+            local foodIcon = GetItemIconSafe(foodID) or "Interface\\Icons\\INV_Misc_Food_15"
+
+            if isEating then
+                local macroStr = '/run UIErrorsFrame:AddMessage("Fishing Helper: Eating food, waiting for buff...", 1, 0.82, 0)'
+                ApplyMacro(macroStr, foodIcon, foodName)
+                return
+            else
+                local foodCount = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(foodID)) or (GetItemCount and GetItemCount(foodID)) or 0
+                if foodName and foodCount > 0 then
+                    ApplyMacro("/use " .. foodName, foodIcon, foodName)
+                    return
+                end
+            end
+        end
+    end
+
+    -- Check Lure.
     local lureID = self.db.lureID
     local recentlySucceeded = self.lastLureSuccess and (GetTime() - self.lastLureSuccess < 2.0)
     if lureID and hasPoleEquipped and not self.isApplyingLure and not recentlySucceeded then
@@ -600,7 +1329,16 @@ function FH:UpdateMacro()
                 hasMainHandEnchant, mainHandExpiration = GetWeaponEnchantInfo()
             end
 
-            if not hasMainHandEnchant or (mainHandExpiration and mainHandExpiration < 20000) then
+            local replaceSec = tonumber(self.db.lureReplaceSeconds)
+            if replaceSec == nil then replaceSec = 20 end
+            replaceSec = math.max(0, replaceSec)
+
+            local needsLure = not hasMainHandEnchant
+            if not needsLure and replaceSec > 0 and mainHandExpiration and mainHandExpiration <= (replaceSec * 1000) then
+                needsLure = true
+            end
+
+            if needsLure then
                 local macroStr = "/use " .. name .. "\n/use 16"
                 local lureIcon = GetItemIconSafe(lureID) or "Interface\\Icons\\INV_Misc_QuestionMark"
                 ApplyMacro(macroStr, lureIcon, name)
@@ -645,10 +1383,32 @@ frame:SetScript("OnEvent", function(self, event, ...)
             FH.UI:UpdateMinimapButton()
         end
         FH:TrackNormalGear()
+        if FH.CheckFoodBuffTransition then FH:CheckFoodBuffTransition(true) end
         if FH.UpdateMacro then FH:UpdateMacro() end
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
+        if FH.UI and FH.UI.UpdateSkillDisplay then
+            FH.UI:UpdateSkillDisplay()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.3, function()
+                    if FH.UI and FH.UI.UpdateSkillDisplay then
+                        FH.UI:UpdateSkillDisplay()
+                    end
+                end)
+            end
+        end
         if event == "PLAYER_LOGIN" then
             self:UnregisterEvent("PLAYER_LOGIN")
+        end
+    elseif event == "SKILL_LINES_CHANGED" then
+        if FH.UI and FH.UI.UpdateSkillDisplay then
+            FH.UI:UpdateSkillDisplay()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.3, function()
+                    if FH.UI and FH.UI.UpdateSkillDisplay then
+                        FH.UI:UpdateSkillDisplay()
+                    end
+                end)
+            end
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
         FH:TrackNormalGear()
@@ -671,13 +1431,54 @@ frame:SetScript("OnEvent", function(self, event, ...)
             FH:UpdateMacro()
             FH:UpdateStopMacro()
         end
+        if FH.UI and FH.UI.UpdateSkillDisplay then
+            FH.UI:UpdateSkillDisplay()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.3, function()
+                    if FH.UI and FH.UI.UpdateSkillDisplay then
+                        FH.UI:UpdateSkillDisplay()
+                    end
+                end)
+            end
+        end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if FH.UpdateMacro then FH:UpdateMacro() end
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
         if FH.UI and FH.UI.UpdateAllIcons then FH.UI:UpdateAllIcons() end
+        if FH.UI and FH.UI.UpdateSkillDisplay then
+            FH.UI:UpdateSkillDisplay()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.3, function()
+                    if FH.UI and FH.UI.UpdateSkillDisplay then
+                        FH.UI:UpdateSkillDisplay()
+                    end
+                end)
+            end
+        end
     elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
         if FH.UI and FH.UI.UpdateLureCount then
             FH.UI:UpdateLureCount()
+        end
+        if FH.UI and FH.UI.UpdateFoodCount then
+            FH.UI:UpdateFoodCount()
+        end
+        if event == "BAG_UPDATE_DELAYED" and FH.UI and FH.UI.UpdateSkillDisplay then
+            FH.UI:UpdateSkillDisplay()
+        end
+    elseif event == "UNIT_AURA" then
+        local unitTarget = ...
+        if unitTarget == "player" then
+            if FH.CheckFoodBuffTransition then
+                FH:CheckFoodBuffTransition(false)
+            end
+            if FH.UI and FH.UI.UpdateSkillDisplay then
+                FH.UI:UpdateSkillDisplay()
+            end
+        end
+    elseif event == "UNIT_INVENTORY_CHANGED" then
+        local unitTarget = ...
+        if unitTarget == "player" and FH.UI and FH.UI.UpdateSkillDisplay then
+            FH.UI:UpdateSkillDisplay()
         end
     elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
         local unitTarget = ...
@@ -706,6 +1507,16 @@ frame:SetScript("OnEvent", function(self, event, ...)
         local unitTarget = ...
         if unitTarget == "player" and IsLureSpellCast(unitTarget, select(2, ...)) then
             FH.lastLureSuccess = GetTime()
+            if FH.UI and FH.UI.UpdateSkillDisplay then
+                FH.UI:UpdateSkillDisplay()
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.5, function()
+                        if FH.UI and FH.UI.UpdateSkillDisplay then
+                            FH.UI:UpdateSkillDisplay()
+                        end
+                    end)
+                end
+            end
         end
     elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
         local unitTarget = ...

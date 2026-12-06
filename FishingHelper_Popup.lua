@@ -24,6 +24,24 @@ function FH.UI:CreateItemPopup()
     title:SetText("Select Item")
     self.popup.title = title
 
+    local filterCheck = CreateFrame("CheckButton", "FishingHelperPopupFilterCheck", self.popup, "UICheckButtonTemplate")
+    filterCheck:SetSize(20, 20)
+    filterCheck:SetPoint("TOPLEFT", 10, -26)
+    local filterLabel = filterCheck:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    filterLabel:SetPoint("LEFT", filterCheck, "RIGHT", 4, 0)
+    filterLabel:SetText("Fishing Food Only")
+    filterCheck.label = filterLabel
+    filterCheck:SetScript("OnClick", function(cb)
+        if FH.db then
+            FH.db.foodFilterFishingOnly = cb:GetChecked() and true or false
+        end
+        if self.popup.currentSlotBtn and self.popup.currentFilterFunc then
+            FH.UI:ShowItemPopup(self.popup.currentSlotBtn, self.popup.currentFilterFunc, self.popup.currentSlotID, self.popup.currentDbKey)
+        end
+    end)
+    filterCheck:Hide()
+    self.popup.filterCheck = filterCheck
+
     self.popup.scrollFrame = CreateFrame("ScrollFrame", "FishingHelperItemPopupScroll", self.popup,
         "UIPanelScrollFrameTemplate")
     self.popup.scrollFrame:SetPoint("TOPLEFT", 10, -30)
@@ -52,6 +70,22 @@ end
 
 function FH.UI:ShowItemPopup(slotBtn, filterFunc, slotID, dbKey)
     if not self.popup then self:CreateItemPopup() end
+
+    self.popup.currentSlotBtn = slotBtn
+    self.popup.currentFilterFunc = filterFunc
+    self.popup.currentSlotID = slotID
+    self.popup.currentDbKey = dbKey
+
+    self.popup.scrollFrame:ClearAllPoints()
+    if dbKey == "foodID" then
+        self.popup.filterCheck:SetChecked(FH.db == nil or FH.db.foodFilterFishingOnly ~= false)
+        self.popup.filterCheck:Show()
+        self.popup.scrollFrame:SetPoint("TOPLEFT", 10, -50)
+    else
+        self.popup.filterCheck:Hide()
+        self.popup.scrollFrame:SetPoint("TOPLEFT", 10, -30)
+    end
+    self.popup.scrollFrame:SetPoint("BOTTOMRIGHT", -30, 10)
 
     -- Hide previous buttons
     for _, btn in ipairs(self.popup.buttons) do
@@ -147,6 +181,8 @@ function FH.UI:ShowItemPopup(slotBtn, filterFunc, slotID, dbKey)
             if FH.UpdateMacro then FH:UpdateMacro() end
             if FH.UpdateStopMacro then FH:UpdateStopMacro() end
             if FH.UI and FH.UI.UpdateLureCount then FH.UI:UpdateLureCount() end
+            if FH.UI and FH.UI.UpdateFoodCount then FH.UI:UpdateFoodCount() end
+            if FH.UI and FH.UI.UpdateSkillDisplay then FH.UI:UpdateSkillDisplay() end
 
             FH.UI.popup:Hide()
         end)

@@ -132,6 +132,8 @@ local function CreateItemSlot(parent, name, size, labelText, dbKey, slotID)
             if FH.UpdateMacro then FH:UpdateMacro() end
             if FH.UpdateStopMacro then FH:UpdateStopMacro() end
             if FH.UI and FH.UI.UpdateLureCount then FH.UI:UpdateLureCount() end
+            if FH.UI and FH.UI.UpdateFoodCount then FH.UI:UpdateFoodCount() end
+            if FH.UI and FH.UI.UpdateSkillDisplay then FH.UI:UpdateSkillDisplay() end
         end
     end)
 
@@ -147,6 +149,8 @@ local function CreateItemSlot(parent, name, size, labelText, dbKey, slotID)
             if FH.UpdateMacro then FH:UpdateMacro() end
             if FH.UpdateStopMacro then FH:UpdateStopMacro() end
             if FH.UI and FH.UI.UpdateLureCount then FH.UI:UpdateLureCount() end
+            if FH.UI and FH.UI.UpdateFoodCount then FH.UI:UpdateFoodCount() end
+            if FH.UI and FH.UI.UpdateSkillDisplay then FH.UI:UpdateSkillDisplay() end
         else
             -- If cursor has item, act like receive drag
             local infoType = GetCursorInfo()
@@ -176,6 +180,13 @@ local function CreateItemSlot(parent, name, size, labelText, dbKey, slotID)
                         end
                     elseif dbKey == "lureID" then
                         filter = IsFishingLure
+                    elseif dbKey == "foodID" then
+                        filter = function(itemID)
+                            if FH.db and FH.db.foodFilterFishingOnly == false then
+                                return FH:IsAnyFood(itemID)
+                            end
+                            return FH:IsFishingFood(itemID)
+                        end
                     end
 
                     if filter then
@@ -207,8 +218,10 @@ end
 
 function FH.UI:Initialize()
     -- Main Frame
+    local isForever = FH.IsForever and FH:IsForever()
+    local frameWidth = isForever and 365 or 345
     self.frame = CreateFrame("Frame", "FishingHelperFrame", UIParent, "BasicFrameTemplateWithInset")
-    self.frame:SetSize(300, 295)
+    self.frame:SetSize(frameWidth, 375)
     self.frame:SetFrameStrata("MEDIUM")
     self.frame:SetFrameLevel(10)
     self.frame:EnableKeyboard(false)
@@ -236,7 +249,7 @@ function FH.UI:Initialize()
     -- Main Action Button (Secure)
     self.mainButton = CreateFrame("Button", "FishingHelperMainButton", self.frame, "SecureActionButtonTemplate")
     self.mainButton:SetSize(40, 40)
-    self.mainButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -34)
+    self.mainButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -46)
     self.mainButton:RegisterForClicks("AnyDown")
     self.mainButton:SetAttribute("type", "macro")
     self.mainButton:SetAttribute("type*", "macro")
@@ -294,6 +307,56 @@ function FH.UI:Initialize()
     mbLabel:SetPoint("LEFT", self.mainButton, "RIGHT", 10, 0)
     mbLabel:SetText("Drag this spell or\nbind a key to fish.")
 
+    -- Fishing Skill Readout (Top Right)
+    local skillBox = CreateFrame("Frame", "FishingHelperSkillBox", self.frame)
+    skillBox:SetSize(154, 96)
+    skillBox:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -14, -28)
+    skillBox:EnableMouse(true)
+
+    local skillBg = skillBox:CreateTexture(nil, "BACKGROUND")
+    skillBg:SetAllPoints()
+    skillBg:SetColorTexture(0, 0, 0, 0.25)
+
+    local function CreateSkillRow(labelText, colorR, colorG, colorB)
+        local row = {}
+        row.label = skillBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        row.label:SetText(labelText)
+        if colorR then
+            row.label:SetTextColor(colorR, colorG, colorB)
+        end
+
+        row.curr = skillBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.curr:SetJustifyH("RIGHT")
+
+        row.pot = skillBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.pot:SetJustifyH("RIGHT")
+        return row
+    end
+
+    skillBox.headerRow = CreateSkillRow("Fishing", 1, 0.82, 0)
+    skillBox.headerRow.curr:SetText("|cFF999999Curr|r")
+    skillBox.headerRow.pot:SetText("|cFF999999Pot.|r")
+
+    skillBox.baseRow  = CreateSkillRow("Base")
+    skillBox.gearRow  = CreateSkillRow("Gear")
+    skillBox.foodRow  = CreateSkillRow("Food")
+    skillBox.lureRow  = CreateSkillRow("Lure")
+    skillBox.otherRow = CreateSkillRow("Other")
+
+    skillBox.divider = skillBox:CreateTexture(nil, "ARTWORK")
+    skillBox.divider:SetHeight(1)
+    skillBox.divider:SetColorTexture(0.6, 0.6, 0.6, 0.5)
+
+    skillBox.totalRow = CreateSkillRow("Total", 1, 0.82, 0)
+
+    skillBox:SetScript("OnEnter", function(box)
+        FH.UI:ShowSkillTooltip(box)
+    end)
+    skillBox:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    self.skillBox = skillBox
+
     -- Stop Fishing Button
     self.stopButton = CreateFrame("Button", "FishingHelperStopButton", self.frame, "SecureActionButtonTemplate")
     self.stopButton:SetSize(125, 22)
@@ -332,10 +395,12 @@ function FH.UI:Initialize()
     openWoWBindingsBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Grid of configuration slots
-    -- Slots: Pole(16), Hat(1), Gloves(10), Boots(8), Lure(custom db key)
-    local startX = 27
-    local startY = -104
+    -- Slots: Pole(16), Hat(1), Gloves(10), Boots(8), [Food(Forever)], Lure(custom db key)
     local spacing = 52
+    local slotCount = isForever and 6 or 5
+    local totalSlotsWidth = (slotCount - 1) * spacing + 37
+    local startX = math.floor((frameWidth - totalSlotsWidth) / 2)
+    local startY = -152
 
     self.slotPole = CreateItemSlot(self.frame, "FHSlotPole", 37, "Pole", nil, 16)
     self.slotPole:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX, startY)
@@ -349,8 +414,19 @@ function FH.UI:Initialize()
     self.slotBoots = CreateItemSlot(self.frame, "FHSlotBoots", 37, "Boots", nil, 8)
     self.slotBoots:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 3, startY)
 
-    self.slotLure = CreateItemSlot(self.frame, "FHSlotLure", 37, "Lure", "lureID", nil)
-    self.slotLure:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 4, startY)
+    if isForever then
+        self.slotFood = CreateItemSlot(self.frame, "FHSlotFood", 37, "Food", "foodID", nil)
+        self.slotFood:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 4, startY)
+
+        self.slotFood.count = self.slotFood:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        self.slotFood.count:SetPoint("BOTTOMRIGHT", self.slotFood, "BOTTOMRIGHT", -2, 2)
+
+        self.slotLure = CreateItemSlot(self.frame, "FHSlotLure", 37, "Lure", "lureID", nil)
+        self.slotLure:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 5, startY)
+    else
+        self.slotLure = CreateItemSlot(self.frame, "FHSlotLure", 37, "Lure", "lureID", nil)
+        self.slotLure:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 4, startY)
+    end
 
     -- Lure count text overlay
     self.slotLure.count = self.slotLure:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
@@ -359,7 +435,7 @@ function FH.UI:Initialize()
     -- Equip Fishing Pole Checkbox
     local equipPoleCheck = CreateFrame("CheckButton", "FishingHelperEquipPoleCheck", self.frame, "UICheckButtonTemplate")
     equipPoleCheck:SetSize(24, 24)
-    equipPoleCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -150)
+    equipPoleCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -198)
     equipPoleCheck:SetChecked(FH.db and FH.db.equipFishingPole ~= false)
 
     local equipPoleLabel = equipPoleCheck:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -374,6 +450,7 @@ function FH.UI:Initialize()
         if FH.TrackNormalGear then FH:TrackNormalGear() end
         if FH.UpdateMacro then FH:UpdateMacro() end
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
+        if FH.UI and FH.UI.UpdateSkillDisplay then FH.UI:UpdateSkillDisplay() end
     end)
     equipPoleCheck:SetScript("OnEnter", function(cb)
         GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
@@ -383,6 +460,62 @@ function FH.UI:Initialize()
     end)
     equipPoleCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
     self.frame.equipPoleCheck = equipPoleCheck
+
+    -- Lure Replacement Time Input Box (seconds)
+    local lureSecLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    lureSecLabel:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -232)
+    lureSecLabel:SetText("Reapply Lure Under:")
+
+    local lureSecondsBox = CreateFrame("EditBox", "FishingHelperLureSecondsBox", self.frame, "InputBoxTemplate")
+    lureSecondsBox:SetSize(50, 20)
+    lureSecondsBox:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -44, -228)
+    lureSecondsBox:SetNumeric(true)
+    lureSecondsBox:SetMaxLetters(4)
+    lureSecondsBox:SetAutoFocus(false)
+    lureSecondsBox:SetJustifyH("CENTER")
+
+    local lureSecSuffix = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    lureSecSuffix:SetPoint("LEFT", lureSecondsBox, "RIGHT", 6, 0)
+    lureSecSuffix:SetText("sec")
+
+    local function GetCurrentLureSeconds()
+        local val = FH.db and tonumber(FH.db.lureReplaceSeconds)
+        if val == nil then val = 20 end
+        return math.max(0, math.min(3600, math.floor(val)))
+    end
+
+    lureSecondsBox:SetText(tostring(GetCurrentLureSeconds()))
+
+    local function CommitLureSeconds(box)
+        local val = tonumber(box:GetText())
+        if val == nil then val = 0 end
+        val = math.max(0, math.min(3600, math.floor(val)))
+        if FH.db then
+            FH.db.lureReplaceSeconds = val
+        end
+        box:SetText(tostring(val))
+        if FH.UpdateMacro then FH:UpdateMacro() end
+    end
+
+    lureSecondsBox:SetScript("OnEnterPressed", function(box)
+        CommitLureSeconds(box)
+        box:ClearFocus()
+    end)
+    lureSecondsBox:SetScript("OnEscapePressed", function(box)
+        box:SetText(tostring(GetCurrentLureSeconds()))
+        box:ClearFocus()
+    end)
+    lureSecondsBox:SetScript("OnEditFocusLost", function(box)
+        CommitLureSeconds(box)
+    end)
+    lureSecondsBox:SetScript("OnEnter", function(box)
+        GameTooltip:SetOwner(box, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Reapply Lure Under (Seconds)")
+        GameTooltip:AddLine("Reapply your configured lure when its remaining time is at or below this many seconds. Set to 0 to only reapply after it expires.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    lureSecondsBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.frame.lureSecondsBox = lureSecondsBox
 
     -- Screen blocker to cancel binding mode when clicking outside the frame
     local blocker = CreateFrame("Button", "FishingHelperSettingsBlocker", UIParent)
@@ -567,11 +700,11 @@ function FH.UI:Initialize()
         return btn
     end
 
-    self.frame.castRow = CreateKeybindRow(self.frame, "Cast Fishing Key:", "CLICK FishingHelperMainButton:LeftButton", -182)
-    self.frame.stopRow = CreateKeybindRow(self.frame, "Stop Fishing Key:", "CLICK FishingHelperStopButton:LeftButton", -210)
+    self.frame.castRow = CreateKeybindRow(self.frame, "Cast Fishing Key:", "CLICK FishingHelperMainButton:LeftButton", -260)
+    self.frame.stopRow = CreateKeybindRow(self.frame, "Stop Fishing Key:", "CLICK FishingHelperStopButton:LeftButton", -288)
 
     local note = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    note:SetPoint("TOP", self.frame, "TOP", 0, -238)
+    note:SetPoint("TOP", self.frame, "TOP", 0, -316)
     note:SetText("Press ESC to clear a keybind.")
 
     self.frame:HookScript("OnShow", function(f)
@@ -584,6 +717,12 @@ function FH.UI:Initialize()
         if f.equipPoleCheck then
             f.equipPoleCheck:SetChecked(FH.db and FH.db.equipFishingPole ~= false)
         end
+        if f.lureSecondsBox and not f.lureSecondsBox:HasFocus() then
+            local val = FH.db and tonumber(FH.db.lureReplaceSeconds)
+            if val == nil then val = 20 end
+            f.lureSecondsBox:SetText(tostring(math.max(0, math.min(3600, math.floor(val)))))
+        end
+        self:UpdateSkillDisplay()
     end)
 
     self.frame:HookScript("OnHide", function(f)
@@ -612,6 +751,7 @@ function FH.UI:Initialize()
 
     -- Initialize icons
     self:UpdateAllIcons()
+    self:UpdateSkillDisplay()
 end
 
 function FH.UI:UpdateAllIcons()
@@ -619,8 +759,25 @@ function FH.UI:UpdateAllIcons()
     if self.slotHat then self.slotHat:UpdateIcon() end
     if self.slotGloves then self.slotGloves:UpdateIcon() end
     if self.slotBoots then self.slotBoots:UpdateIcon() end
+    if self.slotFood then self.slotFood:UpdateIcon() end
     if self.slotLure then self.slotLure:UpdateIcon() end
     self:UpdateLureCount()
+    self:UpdateFoodCount()
+end
+
+function FH.UI:UpdateFoodCount()
+    if not self.slotFood or not self.slotFood.count then return end
+    local countStr = ""
+    local foodID = FH.db and FH.db.foodID
+    if foodID then
+        local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(foodID)) or (GetItemCount and GetItemCount(foodID)) or 0
+        if count > 0 then
+            countStr = tostring(count)
+        else
+            countStr = "|cFFFF00000|r"
+        end
+    end
+    self.slotFood.count:SetText(countStr)
 end
 
 function FH.UI:UpdateLureCount()
@@ -636,4 +793,171 @@ function FH.UI:UpdateLureCount()
         end
     end
     self.slotLure.count:SetText(countStr)
+end
+
+local function HasAnyConfiguredBonus()
+    if not FH.db then return false end
+    if FH.db.lureID or FH.db.foodID then return true end
+    if FH.db.outfit then
+        local equipPole = (FH.db.equipFishingPole ~= false)
+        for slot, itemID in pairs(FH.db.outfit) do
+            local slotNum = tonumber(slot)
+            if itemID and (slotNum ~= 16 or equipPole) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function FormatSkillMod(val, isPotential, currVal)
+    if val > 0 then
+        local color = (isPotential and currVal and val > currVal) and "|cFF00FF00" or "|cFFFFFFFF"
+        return string.format("%s+%d|r", color, val)
+    elseif val < 0 then
+        return string.format("|cFFFF3333%d|r", val)
+    end
+    return "|cFF888888+0|r"
+end
+
+function FH.UI:ShowSkillTooltip(box)
+    if not box or not FH.GetPotentialFishingSkill then return end
+    local info = FH:GetPotentialFishingSkill()
+
+    GameTooltip:SetOwner(box, "ANCHOR_RIGHT")
+    GameTooltip:ClearLines()
+    GameTooltip:AddLine("Fishing Skill", 1, 0.82, 0)
+
+    local baseStr = info.maxRank > 0
+        and string.format("%d / %d", info.base, info.maxRank)
+        or tostring(info.base)
+    GameTooltip:AddDoubleLine("Base Skill:", baseStr, 1, 1, 1, 1, 1, 1)
+
+    local function AddCategoryTooltipLine(label, curr, pot)
+        local valStr
+        if pot > curr then
+            valStr = string.format("|cFFFFFFFF+%d|r -> |cFF00FF00+%d|r", curr, pot)
+        elseif curr > 0 then
+            valStr = string.format("|cFFFFFFFF+%d|r", curr)
+        else
+            valStr = "|cFF888888+0|r"
+        end
+        GameTooltip:AddDoubleLine(label, valStr, 1, 1, 1, 1, 1, 1)
+    end
+
+    AddCategoryTooltipLine("Gear:", info.currentGearMod, info.potentialGearMod)
+    if info.showFood then
+        AddCategoryTooltipLine("Food:", info.currentFoodMod, info.potentialFoodMod)
+    end
+    AddCategoryTooltipLine("Lure:", info.currentLureMod, info.potentialLureMod)
+    if info.otherMod and info.otherMod > 0 then
+        AddCategoryTooltipLine("Other:", info.otherMod, info.otherMod)
+    end
+
+    GameTooltip:AddDoubleLine("Current Total:", tostring(info.currentTotal), 1, 1, 1, 1, 0.82, 0)
+    if info.potentialTotal > info.currentTotal then
+        GameTooltip:AddDoubleLine("Potential Total:", tostring(info.potentialTotal), 1, 1, 1, 0, 1, 0)
+    end
+
+    if info.missingItems and #info.missingItems > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Not Yet Applied:", 1, 0.82, 0)
+        for _, item in ipairs(info.missingItems) do
+            GameTooltip:AddDoubleLine(
+                string.format("  %s (%s)", item.category, item.name),
+                string.format("+%d", item.bonus),
+                0.9, 0.9, 0.9,
+                0, 1, 0
+            )
+        end
+    elseif HasAnyConfiguredBonus() then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("All configured bonuses active.", 0, 1, 0)
+    elseif info.maxRank == 0 and info.base == 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Fishing skill not learned.", 0.6, 0.6, 0.6)
+    end
+
+    GameTooltip:Show()
+end
+
+function FH.UI:UpdateSkillDisplay()
+    if not self.skillBox or not FH.GetPotentialFishingSkill then return end
+    local info = FH:GetPotentialFishingSkill()
+    local box = self.skillBox
+
+    local function PositionRow(row, y, show)
+        if show then
+            row.label:ClearAllPoints()
+            row.label:SetPoint("TOPLEFT", box, "TOPLEFT", 6, y)
+            row.curr:ClearAllPoints()
+            row.curr:SetPoint("TOPRIGHT", box, "TOPRIGHT", -50, y)
+            row.pot:ClearAllPoints()
+            row.pot:SetPoint("TOPRIGHT", box, "TOPRIGHT", -6, y)
+            row.label:Show()
+            row.curr:Show()
+            row.pot:Show()
+        else
+            row.label:Hide()
+            row.curr:Hide()
+            row.pot:Hide()
+        end
+    end
+
+    local y = -4
+    PositionRow(box.headerRow, y, true)
+    y = y - 14
+
+    box.baseRow.curr:SetText(tostring(info.base))
+    box.baseRow.pot:SetText(tostring(info.base))
+    PositionRow(box.baseRow, y, true)
+    y = y - 13
+
+    box.gearRow.curr:SetText(FormatSkillMod(info.currentGearMod))
+    box.gearRow.pot:SetText(FormatSkillMod(info.potentialGearMod, true, info.currentGearMod))
+    PositionRow(box.gearRow, y, true)
+    y = y - 13
+
+    if info.showFood then
+        box.foodRow.curr:SetText(FormatSkillMod(info.currentFoodMod))
+        box.foodRow.pot:SetText(FormatSkillMod(info.potentialFoodMod, true, info.currentFoodMod))
+        PositionRow(box.foodRow, y, true)
+        y = y - 13
+    else
+        PositionRow(box.foodRow, y, false)
+    end
+
+    box.lureRow.curr:SetText(FormatSkillMod(info.currentLureMod))
+    box.lureRow.pot:SetText(FormatSkillMod(info.potentialLureMod, true, info.currentLureMod))
+    PositionRow(box.lureRow, y, true)
+    y = y - 13
+
+    if info.otherMod and info.otherMod > 0 then
+        box.otherRow.curr:SetText(FormatSkillMod(info.otherMod))
+        box.otherRow.pot:SetText(FormatSkillMod(info.otherMod))
+        PositionRow(box.otherRow, y, true)
+        y = y - 13
+    else
+        PositionRow(box.otherRow, y, false)
+    end
+
+    y = y - 1
+    box.divider:ClearAllPoints()
+    box.divider:SetPoint("TOPLEFT", box, "TOPLEFT", 6, y)
+    box.divider:SetPoint("TOPRIGHT", box, "TOPRIGHT", -6, y)
+    y = y - 4
+
+    box.totalRow.curr:SetText(string.format("|cFFFFD100%d|r", info.currentTotal))
+    if info.potentialTotal > info.currentTotal then
+        box.totalRow.pot:SetText(string.format("|cFF00FF00%d|r", info.potentialTotal))
+    else
+        box.totalRow.pot:SetText(string.format("|cFFFFD100%d|r", info.potentialTotal))
+    end
+    PositionRow(box.totalRow, y, true)
+
+    box:SetHeight(math.abs(y) + 16)
+
+    if GameTooltip and GameTooltip:IsOwned(box) then
+        self:ShowSkillTooltip(box)
+    end
 end

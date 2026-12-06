@@ -212,6 +212,10 @@ end
 -- Helper: Get Player Fishing Skill
 -------------------------------------------------------------------------------
 local function GetPlayerFishingSkill()
+    if FH and FH.GetFishingSkill then
+        return FH:GetFishingSkill()
+    end
+
     -- Method 1: GetProfessions / GetProfessionInfo (Modern / Classic Forever)
     if GetProfessions and GetProfessionInfo then
         local ok, p1, p2, archaeology, fishing, cooking, firstAid = pcall(GetProfessions)
