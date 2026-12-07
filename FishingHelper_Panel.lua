@@ -827,6 +827,7 @@ function FH.UI:Initialize()
             if val == nil then val = 20 end
             f.lureSecondsBox:SetText(tostring(math.max(0, math.min(3600, math.floor(val)))))
         end
+        self:UpdateAllIcons()
         self:UpdateSkillDisplay()
     end)
 
@@ -867,6 +868,7 @@ function FH.UI:UpdateAllIcons()
 end
 
 function FH.UI:UpdateFoodCount()
+    if not self.frame or not self.frame:IsShown() then return end
     if not self.slotFood or not self.slotFood.count then return end
     local countStr = ""
     local foodID = FH.db and FH.db.foodID
@@ -882,6 +884,7 @@ function FH.UI:UpdateFoodCount()
 end
 
 function FH.UI:UpdateLureCount()
+    if not self.frame or not self.frame:IsShown() then return end
     if not self.slotLure then return end
     local countStr = ""
     local lureID = FH.db.lureID
@@ -983,6 +986,7 @@ function FH.UI:ShowSkillTooltip(box)
 end
 
 function FH.UI:UpdateSkillDisplay()
+    if not self.frame or not self.frame:IsShown() then return end
     if not self.skillBox or not FH.GetPotentialFishingSkill then return end
     local info = FH:GetPotentialFishingSkill()
     local box = self.skillBox

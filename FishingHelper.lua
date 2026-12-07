@@ -331,9 +331,18 @@ function FH:IsAnyFood(itemID)
     return false
 end
 
-function FH:GetFoodBuffState()
+FH.foodBuffDirty = true
+
+function FH:GetFoodBuffState(forceRefresh)
     if InCombatLockdown and InCombatLockdown() then
         return false, false, nil
+    end
+
+    local curFoodID = self.db and self.db.foodID
+    local now = GetTime and GetTime() or 0
+    if not forceRefresh and not self.foodBuffDirty and self._cachedFoodAt
+        and (now - self._cachedFoodAt) < 5.0 and self._cachedFoodID == curFoodID then
+        return self._cachedFoodBuff, self._cachedFoodEating, self._cachedFoodExp
     end
 
     local hasFishingFoodBuff = false
@@ -398,13 +407,20 @@ function FH:GetFoodBuffState()
         end
     end
 
+    self._cachedFoodBuff = hasFishingFoodBuff
+    self._cachedFoodEating = isEating
+    self._cachedFoodExp = wellFedExp
+    self._cachedFoodID = curFoodID
+    self._cachedFoodAt = now
+    self.foodBuffDirty = false
+
     return hasFishingFoodBuff, isEating, wellFedExp
 end
 
 function FH:CheckFoodBuffTransition(silent)
     if not self:IsForever() then return end
 
-    local hasBuff, isEating, expTime = self:GetFoodBuffState()
+    local hasBuff, isEating, expTime = self:GetFoodBuffState(true)
 
     if isEating then
         self.isEatingFood = true
@@ -1043,7 +1059,7 @@ function FH:Initialize()
     self.updateTimer = 0
     frame:SetScript("OnUpdate", function(self, elapsed)
         FH.updateTimer = FH.updateTimer + elapsed
-        if FH.updateTimer > 0.2 then
+        if FH.updateTimer > 0.5 then
             FH.updateTimer = 0
             if FH.UpdateMacro then
                 FH:UpdateMacro()
@@ -1223,16 +1239,16 @@ function FH:UpdateStopMacro()
         end
     end
 
+    local macrotext = #lines > 0 and table.concat(lines, "\n") or ""
+    if self.currentStopMacroText == macrotext then
+        return
+    end
+
     self.UI.stopButton:SetAttribute("type", "macro")
     self.UI.stopButton:SetAttribute("type*", "macro")
-    if #lines > 0 then
-        local macrotext = table.concat(lines, "\n")
-        self.UI.stopButton:SetAttribute("macrotext", macrotext)
-        self.UI.stopButton:SetAttribute("macrotext*", macrotext)
-    else
-        self.UI.stopButton:SetAttribute("macrotext", "")
-        self.UI.stopButton:SetAttribute("macrotext*", "")
-    end
+    self.UI.stopButton:SetAttribute("macrotext", macrotext)
+    self.UI.stopButton:SetAttribute("macrotext*", macrotext)
+    self.currentStopMacroText = macrotext
 end
 
 function FH:UpdateMacro()
@@ -1263,6 +1279,9 @@ function FH:UpdateMacro()
     end
 
     local function ApplyMacro(macroStr, icon, tooltip)
+        if self.currentMacroText == macroStr and self.currentMacroIcon == icon and self.currentMacroTooltip == tooltip then
+            return
+        end
         self.UI.mainButton:SetAttribute("type", "macro")
         self.UI.mainButton:SetAttribute("type*", "macro")
         self.UI.mainButton:SetAttribute("macrotext", macroStr)
@@ -1281,12 +1300,13 @@ function FH:UpdateMacro()
             else
                 mText = "#showtooltip\n" .. macroStr
             end
-            local name, icon, body = GetMacroInfo(idx)
+            local _, _, body = GetMacroInfo(idx)
             if body ~= mText then
                 EditMacro(idx, "FishHelper", "INV_Misc_QuestionMark", mText)
             end
         end
         self.currentMacroText = macroStr
+        self.currentMacroIcon = icon
         self.currentMacroTooltip = tooltip
     end
 
@@ -1374,6 +1394,49 @@ function FH:UpdateMacro()
     ApplyMacro("/cast " .. fishSpellName, icon, fishSpellName)
 end
 
+local function ExtractItemID(val)
+    if type(val) == "number" then return val end
+    if type(val) == "string" then
+        return tonumber(val:match("item:(%d+)")) or tonumber(val)
+    end
+    return nil
+end
+
+local function IsTrackedFishingItem(itemID)
+    if type(itemID) ~= "number" or not FH.db then return false end
+    if ExtractItemID(FH.db.lureID) == itemID or ExtractItemID(FH.db.foodID) == itemID then
+        return true
+    end
+    if type(FH.db.outfit) == "table" then
+        for _, v in pairs(FH.db.outfit) do
+            if ExtractItemID(v) == itemID then return true end
+        end
+    end
+    if type(FH.db.savedGear) == "table" then
+        for _, v in pairs(FH.db.savedGear) do
+            if ExtractItemID(v) == itemID then return true end
+        end
+    end
+    return false
+end
+
+local skillUpdatePending = false
+local function ScheduleSkillDisplayUpdate(delay)
+    if not (FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay) then
+        return
+    end
+    if skillUpdatePending then return end
+    if C_Timer and C_Timer.After then
+        skillUpdatePending = true
+        C_Timer.After(delay or 0.3, function()
+            skillUpdatePending = false
+            if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
+                FH.UI:UpdateSkillDisplay()
+            end
+        end)
+    end
+end
+
 frame:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
         local loadedAddon = ...
@@ -1396,6 +1459,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
             end
         end
     elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        FH.foodBuffDirty = true
         if FH.UI and FH.UI.CreateMinimapButton then
             FH.UI:CreateMinimapButton()
         end
@@ -1406,31 +1470,20 @@ frame:SetScript("OnEvent", function(self, event, ...)
         if FH.CheckFoodBuffTransition then FH:CheckFoodBuffTransition(true) end
         if FH.UpdateMacro then FH:UpdateMacro() end
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
-        if FH.UI and FH.UI.UpdateSkillDisplay then
+        if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
             FH.UI:UpdateSkillDisplay()
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0.3, function()
-                    if FH.UI and FH.UI.UpdateSkillDisplay then
-                        FH.UI:UpdateSkillDisplay()
-                    end
-                end)
-            end
+            ScheduleSkillDisplayUpdate(0.3)
         end
         if event == "PLAYER_LOGIN" then
             self:UnregisterEvent("PLAYER_LOGIN")
         end
     elseif event == "SKILL_LINES_CHANGED" then
-        if FH.UI and FH.UI.UpdateSkillDisplay then
+        if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
             FH.UI:UpdateSkillDisplay()
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0.3, function()
-                    if FH.UI and FH.UI.UpdateSkillDisplay then
-                        FH.UI:UpdateSkillDisplay()
-                    end
-                end)
-            end
+            ScheduleSkillDisplayUpdate(0.3)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        FH.foodBuffDirty = true
         FH:TrackNormalGear()
         if FH.UpdateMacro then FH:UpdateMacro() end
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
@@ -1451,53 +1504,48 @@ frame:SetScript("OnEvent", function(self, event, ...)
             FH:UpdateMacro()
             FH:UpdateStopMacro()
         end
-        if FH.UI and FH.UI.UpdateSkillDisplay then
+        if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
             FH.UI:UpdateSkillDisplay()
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0.3, function()
-                    if FH.UI and FH.UI.UpdateSkillDisplay then
-                        FH.UI:UpdateSkillDisplay()
-                    end
-                end)
-            end
+            ScheduleSkillDisplayUpdate(0.3)
         end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
+        local itemID = ...
+        if not IsTrackedFishingItem(itemID) then return end
         if FH.UpdateMacro then FH:UpdateMacro() end
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
-        if FH.UI and FH.UI.UpdateAllIcons then FH.UI:UpdateAllIcons() end
-        if FH.UI and FH.UI.UpdateSkillDisplay then
-            FH.UI:UpdateSkillDisplay()
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0.3, function()
-                    if FH.UI and FH.UI.UpdateSkillDisplay then
-                        FH.UI:UpdateSkillDisplay()
-                    end
-                end)
+        if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() then
+            if FH.UI.UpdateAllIcons then FH.UI:UpdateAllIcons() end
+            if FH.UI.UpdateSkillDisplay then
+                FH.UI:UpdateSkillDisplay()
+                ScheduleSkillDisplayUpdate(0.3)
             end
         end
     elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
-        if FH.UI and FH.UI.UpdateLureCount then
-            FH.UI:UpdateLureCount()
-        end
-        if FH.UI and FH.UI.UpdateFoodCount then
-            FH.UI:UpdateFoodCount()
-        end
-        if event == "BAG_UPDATE_DELAYED" and FH.UI and FH.UI.UpdateSkillDisplay then
-            FH.UI:UpdateSkillDisplay()
+        if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() then
+            if FH.UI.UpdateLureCount then
+                FH.UI:UpdateLureCount()
+            end
+            if FH.UI.UpdateFoodCount then
+                FH.UI:UpdateFoodCount()
+            end
+            if event == "BAG_UPDATE_DELAYED" and FH.UI.UpdateSkillDisplay then
+                FH.UI:UpdateSkillDisplay()
+            end
         end
     elseif event == "UNIT_AURA" then
         local unitTarget = ...
         if unitTarget == "player" then
+            FH.foodBuffDirty = true
             if FH.CheckFoodBuffTransition then
                 FH:CheckFoodBuffTransition(false)
             end
-            if FH.UI and FH.UI.UpdateSkillDisplay then
+            if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
                 FH.UI:UpdateSkillDisplay()
             end
         end
     elseif event == "UNIT_INVENTORY_CHANGED" then
         local unitTarget = ...
-        if unitTarget == "player" and FH.UI and FH.UI.UpdateSkillDisplay then
+        if unitTarget == "player" and FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
             FH.UI:UpdateSkillDisplay()
         end
     elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
@@ -1527,15 +1575,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         local unitTarget = ...
         if unitTarget == "player" and IsLureSpellCast(unitTarget, select(2, ...)) then
             FH.lastLureSuccess = GetTime()
-            if FH.UI and FH.UI.UpdateSkillDisplay then
+            if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
                 FH.UI:UpdateSkillDisplay()
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0.5, function()
-                        if FH.UI and FH.UI.UpdateSkillDisplay then
-                            FH.UI:UpdateSkillDisplay()
-                        end
-                    end)
-                end
+                ScheduleSkillDisplayUpdate(0.5)
             end
         end
     elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
