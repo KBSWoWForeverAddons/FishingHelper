@@ -15,7 +15,7 @@ Fishing Helper is a World of Warcraft addon designed to simplify the fishing exp
 - **Restore Previous State**: A convenient "Stop Fishing" button will unequip your fishing outfit, restore your previously equipped gear, and revert your Auto Loot setting.
 - **Inline Keybindings, Minimap Button & Addon Compartment**: Configure your Cast Fishing and Stop Fishing keybinds directly on the main Fishing Helper panel (with a quick button for WoW Keybindings). Supports keyboard keys, modifiers, mouse buttons (like Mouse Button 4/5), and the mouse scroll wheel. Clicking the minimap button or Addon Compartment entry toggles the panel.
 - **Quick Toggle Macro & Window Controls**: Drag or click the `/fh` macro button on the panel to place a global toggle macro on your action bar. The Fishing Helper window opens above other windows, moves to the front when clicked, and closes with Escape.
-- **World Map Fishing Level Display**: Displays the required Fishing skill to never miss catching a fish (0% getaway chance) directly at the top of the in-game map, right next to the area name drop-down menu. Includes a rich tooltip showing minimum cast skill, your character's current skill, catch status, and zone notes.
+- **World Map Fishing Level Display**: Displays the zone's minimum cast skill and never-miss skill (0% getaway chance) on the World Map. On the standard World Map, it renders as a draggable runic title bar above the map that also shows your current vs. maximum potential skill with your configured gear, lures, and food buffs; on Leatrix Maps' simple map frame, it fits inline in the compact header. Includes a rich tooltip with zone notes and a **Map Fishing Bar** toggle in the settings panel.
 
 ## Slash Commands
 

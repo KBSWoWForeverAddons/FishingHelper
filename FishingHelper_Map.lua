@@ -22,53 +22,53 @@ local ZONE_DATA = {
 
     -- Tier 2: Capital Cities & Lvl 10–20 Zones (75 Skill to Never Miss)
     [1413] = { name = "The Barrens", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Lvl 10–20)", notable = "Deviate Fish (Oasis pools), Sagefish, Bristle Whisker Catfish" },
-    [1426] = { name = "Darkshore", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Lvl 10–20)", notable = "Sagefish, Oily Blackmouth (Coast)", note = "Coastal waters require 150 to never miss." },
+    [1439] = { name = "Darkshore", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Lvl 10–20)", notable = "Sagefish, Oily Blackmouth (Coast)", note = "Coastal waters require 150 to never miss." },
     [1454] = { name = "Orgrimmar", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Capital City)", notable = "Old Crafty (Achievement), Raw Longjaw Mud Snapper" },
     [1456] = { name = "Thunder Bluff", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Capital City)", notable = "Raw Brilliant Smallfish, Longjaw Mud Snapper" },
     [1457] = { name = "Darnassus", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Capital City)", notable = "Raw Brilliant Smallfish, Longjaw Mud Snapper" },
 
     -- Tier 3: Lvl 20–30 Zones (150 Skill to Never Miss)
-    [1416] = { name = "Ashenvale", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Oily Blackmouth, Firefin Snapper" },
-    [1418] = { name = "Stonetalon Mountains", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Raw Mithril Head Trout" },
+    [1440] = { name = "Ashenvale", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Oily Blackmouth, Firefin Snapper" },
+    [1442] = { name = "Stonetalon Mountains", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Raw Mithril Head Trout" },
 
     -- Tier 4: Lvl 30–40 Zones (225 Skill to Never Miss)
-    [1417] = { name = "Thousand Needles", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout, Greater Sagefish" },
-    [1419] = { name = "Desolace", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout, Big Iron Fishing Pole (Shellfish)" },
-    [1421] = { name = "Dustwallow Marsh", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout, Nat Pagle (Artisan Quest)" },
+    [1441] = { name = "Thousand Needles", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout, Greater Sagefish" },
+    [1443] = { name = "Desolace", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout, Big Iron Fishing Pole (Shellfish)" },
+    [1445] = { name = "Dustwallow Marsh", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout, Nat Pagle (Artisan Quest)" },
 
     -- Tier 5: Lvl 40–50 Zones (300 Skill to Never Miss)
-    [1420] = { name = "Feralas", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Glossy Mightfish, Stonescale Eel, Raw Redgill", note = "Jademir Lake requires 425 to never miss." },
-    [1422] = { name = "Tanaris", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Glossy Mightfish, Stonescale Eel, Firefin Snapper" },
-    [1424] = { name = "Felwood", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Nightfin Snapper, Raw Sunscale Salmon, Raw Redgill" },
-    [1425] = { name = "Un'Goro Crater", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Nightfin Snapper, Raw Sunscale Salmon, Raw Redgill" },
-    [1440] = { name = "Moonglade", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Nightfin Snapper, Raw Sunscale Salmon" },
+    [1444] = { name = "Feralas", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Glossy Mightfish, Stonescale Eel, Raw Redgill", note = "Jademir Lake requires 425 to never miss." },
+    [1446] = { name = "Tanaris", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Glossy Mightfish, Stonescale Eel, Firefin Snapper" },
+    [1448] = { name = "Felwood", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Nightfin Snapper, Raw Sunscale Salmon, Raw Redgill" },
+    [1449] = { name = "Un'Goro Crater", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Nightfin Snapper, Raw Sunscale Salmon, Raw Redgill" },
+    [1450] = { name = "Moonglade", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Nightfin Snapper, Raw Sunscale Salmon" },
 
     -- Tier 6: Lvl 50–60 Zones (330 to 425 Skill to Never Miss)
-    [1423] = {
+    [1447] = {
         name = "Azshara",
         neverMiss = 300,
         neverMissMax = 425,
-        neverMissDisplay = "300 – 425",
+        neverMissDisplay = "300–425",
         minSkill = 205,
         tier = "Tier 6 (Lvl 50–60)",
         notable = "Winter Squid, Large Raw Mightfish, Raw Glossy Mightfish, Stonescale Eel",
         note = "Inland waters: 300 to never miss. Bay of Storms / ocean coast: 425 to never miss (330 min to cast)."
     },
-    [1427] = { name = "Silithus", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper, Raw Sunscale Salmon" },
-    [1428] = { name = "Winterspring", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Winter Squid, Raw Whitescale Salmon, Raw Nightfin Snapper" },
+    [1451] = { name = "Silithus", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper, Raw Sunscale Salmon" },
+    [1452] = { name = "Winterspring", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Winter Squid, Raw Whitescale Salmon, Raw Nightfin Snapper" },
 
     -- ========================================================================
     -- EASTERN KINGDOMS
     -- ========================================================================
     -- Tier 1: Starting Zones (25 Skill to Never Miss)
     [1429] = { name = "Elwynn Forest", neverMiss = 25, minSkill = 1, tier = "Tier 1 (Starting Zone)", notable = "Brilliant Smallfish, Longjaw Mud Snapper" },
-    [1439] = { name = "Dun Morogh", neverMiss = 25, minSkill = 1, tier = "Tier 1 (Starting Zone)", notable = "Brilliant Smallfish, Longjaw Mud Snapper" },
-    [1443] = { name = "Tirisfal Glades", neverMiss = 25, minSkill = 1, tier = "Tier 1 (Starting Zone)", notable = "Brilliant Smallfish, Longjaw Mud Snapper" },
+    [1426] = { name = "Dun Morogh", neverMiss = 25, minSkill = 1, tier = "Tier 1 (Starting Zone)", notable = "Brilliant Smallfish, Longjaw Mud Snapper" },
+    [1420] = { name = "Tirisfal Glades", neverMiss = 25, minSkill = 1, tier = "Tier 1 (Starting Zone)", notable = "Brilliant Smallfish, Longjaw Mud Snapper" },
 
     -- Tier 2: Capital Cities & Lvl 10–20 Zones (75 Skill to Never Miss)
     [1432] = { name = "Loch Modan", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Lvl 10–20)", notable = "Loch Frenzy, Sagefish, Bristle Whisker Catfish" },
     [1436] = { name = "Westfall", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Lvl 10–20)", notable = "Sagefish, Oily Blackmouth (Coast)", note = "Coastal waters require 150 to never miss." },
-    [1444] = { name = "Silverpine Forest", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Lvl 10–20)", notable = "Sagefish, Oily Blackmouth (Coast)", note = "Coastal waters require 150 to never miss." },
+    [1421] = { name = "Silverpine Forest", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Lvl 10–20)", notable = "Sagefish, Oily Blackmouth (Coast)", note = "Coastal waters require 150 to never miss." },
     [1453] = { name = "Stormwind City", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Capital City)", notable = "Bristle Whisker Catfish, Longjaw Mud Snapper" },
     [1455] = { name = "Ironforge", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Capital City)", notable = "Old Ironjaw (Achievement), Bristle Whisker Catfish" },
     [1458] = { name = "Undercity", neverMiss = 75, minSkill = 1, tier = "Tier 2 (Capital City)", notable = "Bristle Whisker Catfish, Longjaw Mud Snapper" },
@@ -77,22 +77,22 @@ local ZONE_DATA = {
     [1431] = { name = "Duskwood", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Mithril Head Trout" },
     [1433] = { name = "Redridge Mountains", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Mithril Head Trout" },
     [1437] = { name = "Wetlands", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Oily Blackmouth, Firefin Snapper" },
-    [1447] = { name = "Hillsbrad Foothills", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Oily Blackmouth, Firefin Snapper" },
+    [1424] = { name = "Hillsbrad Foothills", neverMiss = 150, minSkill = 55, tier = "Tier 3 (Lvl 20–30)", notable = "Bristle Whisker Catfish, Oily Blackmouth, Firefin Snapper" },
 
     -- Tier 4: Lvl 30–40 Zones (225 Skill to Never Miss)
     [1434] = { name = "Stranglethorn Vale", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Oily Blackmouth, Speckled Tastyfish (Extravaganza)", note = "Jaguero Isle requires 300 to never miss." },
     [1435] = { name = "Swamp of Sorrows", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout" },
-    [1440] = { name = "Arathi Highlands", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout" },
-    [1441] = { name = "Badlands", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout" },
-    [1451] = { name = "Alterac Mountains", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Greater Sagefish, Mithril Head Trout" },
+    [1417] = { name = "Arathi Highlands", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout" },
+    [1418] = { name = "Badlands", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Firefin Snapper, Mithril Head Trout" },
+    [1416] = { name = "Alterac Mountains", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Lvl 30–40)", notable = "Greater Sagefish, Mithril Head Trout" },
 
     -- Tier 5: Lvl 40–50 Zones (300 Skill to Never Miss)
-    [1448] = { name = "The Hinterlands", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Glossy Mightfish, Stonescale Eel, Raw Redgill" },
-    [1445] = {
+    [1425] = { name = "The Hinterlands", neverMiss = 300, minSkill = 205, tier = "Tier 5 (Lvl 40–50)", notable = "Raw Glossy Mightfish, Stonescale Eel, Raw Redgill" },
+    [1422] = {
         name = "Western Plaguelands",
         neverMiss = 300,
         neverMissMax = 425,
-        neverMissDisplay = "300 – 425",
+        neverMissDisplay = "300–425",
         minSkill = 205,
         tier = "Tier 6 (Lvl 50–60)",
         notable = "Nightfin Snapper, Plagueland Trout, Sunscale Salmon",
@@ -100,9 +100,15 @@ local ZONE_DATA = {
     },
 
     -- Tier 6: Lvl 50–60 Zones (425 Skill to Never Miss, 330 min to cast)
-    [1446] = { name = "Eastern Plaguelands", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper, Plagueland Trout" },
-    [1450] = { name = "Burning Steppes", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper" },
-    [1452] = { name = "Deadwind Pass", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper" },
+    [1423] = { name = "Eastern Plaguelands", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper, Plagueland Trout" },
+    [1428] = { name = "Burning Steppes", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper" },
+    [1430] = { name = "Deadwind Pass", neverMiss = 425, minSkill = 330, tier = "Tier 6 (Lvl 50–60)", notable = "Raw Whitescale Salmon, Raw Nightfin Snapper" },
+
+    -- ========================================================================
+    -- FOREVER CUSTOM ZONES
+    -- ========================================================================
+    [2521] = { name = "Zephras Isle", neverMiss = 25, minSkill = 1, tier = "Tier 1 (Starting Zone)", notable = "Brilliant Smallfish, Longjaw Mud Snapper" },
+    [2548] = { name = "Riverglades", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Mid-level Region)", notable = "Mithril Head Trout, Greater Sagefish" },
 
     -- ========================================================================
     -- THE BURNING CRUSADE (TBC) / STARTING AREAS
@@ -177,15 +183,11 @@ local ADDITIONAL_ALIASES = {
     ["oldhillsbradfoothills"]       = { name = "Old Hillsbrad Foothills", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Dungeon)", notable = "Mithril Head Trout" },
     ["cavernsoftimeoldhillsbradfoothills"] = { name = "Old Hillsbrad Foothills", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Dungeon)", notable = "Mithril Head Trout" },
 
-    -- Forever / Custom zones
-    ["zephrasisle"]                 = { name = "Zephras Isle", neverMiss = 25, minSkill = 1, tier = "Tier 1 (Starting Zone)", notable = "Brilliant Smallfish, Longjaw Mud Snapper" },
-    ["riverglades"]                 = { name = "Riverglades", neverMiss = 225, minSkill = 130, tier = "Tier 4 (Mid-level Region)", notable = "Mithril Head Trout, Greater Sagefish" },
-
     -- Common variants & short forms
     ["barrens"]                     = ZONE_DATA[1413],
-    ["hinterlands"]                 = ZONE_DATA[1448],
-    ["ungoro"]                      = ZONE_DATA[1425],
-    ["ungorocrater"]                = ZONE_DATA[1425],
+    ["hinterlands"]                 = ZONE_DATA[1425],
+    ["ungoro"]                      = ZONE_DATA[1449],
+    ["ungorocrater"]                = ZONE_DATA[1449],
     ["northernstranglethorn"]       = ZONE_DATA[1434],
     ["thecapeofstranglethorn"]      = ZONE_DATA[1434],
     ["capeofstranglethorn"]         = ZONE_DATA[1434],
@@ -340,16 +342,80 @@ local function CreateWorldMapIndicator()
     indicator:SetHeight(22)
     indicator:SetFrameStrata("HIGH")
     indicator:SetFrameLevel(parentFrame:GetFrameLevel() + 5)
+    indicator:SetClampedToScreen(true)
+
+    -- Decorative rune title-bar chrome (shown on standard WorldMapFrame above the map)
+    local decor = CreateFrame("Frame", nil, indicator, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    decor:SetAllPoints(indicator)
+    decor:SetFrameLevel(indicator:GetFrameLevel())
+    if decor.SetBackdrop then
+        decor:SetBackdrop({
+            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true,
+            tileSize = 16,
+            edgeSize = 14,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        decor:SetBackdropColor(0.05, 0.08, 0.14, 0.94)
+        decor:SetBackdropBorderColor(0.82, 0.66, 0.32, 0.95)
+    end
+
+    -- Subtle inner arcane/water shimmer along the top edge
+    local topGlow = decor:CreateTexture(nil, "ARTWORK")
+    topGlow:SetHeight(2)
+    topGlow:SetPoint("TOPLEFT", decor, "TOPLEFT", 24, -4)
+    topGlow:SetPoint("TOPRIGHT", decor, "TOPRIGHT", -24, -4)
+    topGlow:SetColorTexture(0.35, 0.78, 0.95, 0.35)
+
+    -- Left rune medallion + glow
+    local leftGlow = decor:CreateTexture(nil, "ARTWORK")
+    leftGlow:SetSize(24, 24)
+    leftGlow:SetPoint("LEFT", decor, "LEFT", 5, 0)
+    leftGlow:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    leftGlow:SetBlendMode("ADD")
+    leftGlow:SetVertexColor(0.35, 0.85, 1.0, 0.45)
+
+    local leftRune = decor:CreateTexture(nil, "OVERLAY")
+    leftRune:SetSize(16, 16)
+    leftRune:SetPoint("CENTER", leftGlow, "CENTER", 0, 0)
+    leftRune:SetTexture("Interface\\Icons\\INV_Misc_Rune_01")
+    leftRune:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    leftRune:SetVertexColor(0.55, 0.9, 1.0, 0.95)
+
+    -- Right rune medallion + glow
+    local rightGlow = decor:CreateTexture(nil, "ARTWORK")
+    rightGlow:SetSize(24, 24)
+    rightGlow:SetPoint("RIGHT", decor, "RIGHT", -5, 0)
+    rightGlow:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    rightGlow:SetBlendMode("ADD")
+    rightGlow:SetVertexColor(0.35, 0.85, 1.0, 0.45)
+
+    local rightRune = decor:CreateTexture(nil, "OVERLAY")
+    rightRune:SetSize(16, 16)
+    rightRune:SetPoint("CENTER", rightGlow, "CENTER", 0, 0)
+    rightRune:SetTexture("Interface\\Icons\\INV_Misc_Rune_06")
+    rightRune:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    rightRune:SetVertexColor(0.55, 0.9, 1.0, 0.95)
+
+    decor:Hide()
+    indicator.decor = decor
+
+    -- Content container above decor
+    local content = CreateFrame("Frame", nil, indicator)
+    content:SetAllPoints(indicator)
+    content:SetFrameLevel(indicator:GetFrameLevel() + 2)
+    indicator.content = content
 
     -- Fish icon
-    local icon = indicator:CreateTexture(nil, "ARTWORK")
+    local icon = content:CreateTexture(nil, "ARTWORK")
     icon:SetSize(16, 16)
-    icon:SetPoint("LEFT", indicator, "LEFT", 0, 0)
+    icon:SetPoint("LEFT", content, "LEFT", 0, 0)
     icon:SetTexture("Interface\\Icons\\Trade_Fishing")
     indicator.icon = icon
 
     -- Text
-    local text = indicator:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    local text = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     text:SetPoint("LEFT", icon, "RIGHT", 4, 0)
     text:SetJustifyH("LEFT")
     indicator.text = text
@@ -382,7 +448,18 @@ local function CreateWorldMapIndicator()
             )
         end
 
-        local totalSkill, baseSkill, modSkill = GetPlayerFishingSkill()
+        local totalSkill, baseSkill, modSkill, maxRank, potentialSkill = GetPlayerFishingSkill()
+        if FH and FH.GetPotentialFishingSkill then
+            local potInfo = FH:GetPotentialFishingSkill()
+            if potInfo then
+                totalSkill = potInfo.currentTotal or totalSkill
+                baseSkill = potInfo.base or baseSkill
+                modSkill = potInfo.currentMod or modSkill
+                potentialSkill = potInfo.potentialTotal or totalSkill
+            end
+        end
+        potentialSkill = potentialSkill or totalSkill
+
         local skillText
         if modSkill > 0 then
             skillText = string.format("%d (%d+%d)", totalSkill, baseSkill, modSkill)
@@ -391,6 +468,17 @@ local function CreateWorldMapIndicator()
         end
 
         local checkSkill = self.data.neverMissMax or self.data.neverMiss
+        local function GetZoneStatusColor(skillVal)
+            if skillVal >= checkSkill then
+                return 0.1, 1.0, 0.1
+            elseif skillVal >= self.data.neverMiss then
+                return 0.5, 0.9, 0.2
+            elseif skillVal >= (self.data.minSkill or 1) then
+                return 1.0, 0.7, 0.1
+            end
+            return 1.0, 0.2, 0.2
+        end
+
         local statusText, statusR, statusG, statusB
         if totalSkill >= checkSkill then
             statusText = "Guaranteed Catch (0% getaways)"
@@ -409,6 +497,10 @@ local function CreateWorldMapIndicator()
         end
 
         GameTooltip:AddDoubleLine("Your Fishing Skill:", skillText, 0.9, 0.9, 0.9, statusR, statusG, statusB)
+        if potentialSkill > totalSkill then
+            local potR, potG, potB = GetZoneStatusColor(potentialSkill)
+            GameTooltip:AddDoubleLine("Max with Setup:", string.format("%d (+%d available)", potentialSkill, potentialSkill - totalSkill), 0.9, 0.9, 0.9, potR, potG, potB)
+        end
         GameTooltip:AddLine("Status: " .. statusText, statusR, statusG, statusB)
 
         if self.data.notable then
@@ -422,7 +514,11 @@ local function CreateWorldMapIndicator()
         end
 
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("<Click to toggle Fishing Helper>", 0.5, 0.5, 0.5)
+        if self.isTitleBar then
+            GameTooltip:AddLine("<Click to toggle Fishing Helper | Drag to move map>", 0.5, 0.5, 0.5)
+        else
+            GameTooltip:AddLine("<Click to toggle Fishing Helper>", 0.5, 0.5, 0.5)
+        end
         GameTooltip:Show()
     end)
 
@@ -441,6 +537,33 @@ local function CreateWorldMapIndicator()
             end
         end
     end)
+
+    -- Dragging the rune title bar moves the standard WorldMapFrame
+    indicator:SetScript("OnDragStart", function(self)
+        if not self.isTitleBar or not WorldMapFrame then return end
+        if WorldMapFrame.IsMaximized and WorldMapFrame:IsMaximized() then return end
+        if WorldMapFrame.IsProtected and WorldMapFrame:IsProtected()
+           and InCombatLockdown and InCombatLockdown() then
+            return
+        end
+        GameTooltip:Hide()
+        pcall(WorldMapFrame.SetMovable, WorldMapFrame, true)
+        pcall(WorldMapFrame.SetClampedToScreen, WorldMapFrame, true)
+        pcall(WorldMapFrame.SetUserPlaced, WorldMapFrame, true)
+        local ok = pcall(WorldMapFrame.StartMoving, WorldMapFrame)
+        if ok then
+            self.isMovingMap = true
+        end
+    end)
+
+    local function StopMapDrag(self)
+        if self.isMovingMap and WorldMapFrame then
+            self.isMovingMap = false
+            pcall(WorldMapFrame.StopMovingOrSizing, WorldMapFrame)
+        end
+    end
+    indicator:SetScript("OnDragStop", StopMapDrag)
+    indicator:SetScript("OnHide", StopMapDrag)
 
     return indicator
 end
@@ -530,6 +653,11 @@ local function UpdateMapFishingSkill()
     local ind = CreateWorldMapIndicator()
     if not ind then return end
 
+    if FH.db and FH.db.showMapIndicator == false then
+        ind:Hide()
+        return
+    end
+
     local data, zoneName = GetMapFishingData()
     if not data then
         ind:Hide()
@@ -543,91 +671,75 @@ local function UpdateMapFishingSkill()
 
     -- Format display string
     local playerSkill = GetPlayerFishingSkill()
-    local checkSkill = data.neverMissMax or data.neverMiss
-    local skillColor
-    if playerSkill >= checkSkill then
-        skillColor = "|cff20ff20" -- Green: guaranteed catch everywhere in zone
-    elseif playerSkill >= data.neverMiss then
-        skillColor = "|cff71d5ff" -- Light Blue: guaranteed in base/inland waters
-    elseif playerSkill >= (data.minSkill or 1) then
-        skillColor = "|cffffa500" -- Orange: can fish, but getaways possible
-    else
-        skillColor = "|cffff4040" -- Red: cannot fish or far below
+    local potentialSkill = playerSkill
+    if FH and FH.GetPotentialFishingSkill then
+        local potInfo = FH:GetPotentialFishingSkill()
+        if potInfo then
+            playerSkill = potInfo.currentTotal or playerSkill
+            potentialSkill = potInfo.potentialTotal or playerSkill
+        end
     end
 
-    local skillString = data.neverMissDisplay or tostring(data.neverMiss)
-    local displayText = string.format("|cffffd200Fishing:|r %s%s|r |cff71d5ff(Never Miss)|r", skillColor, skillString)
+    local checkSkill = data.neverMissMax or data.neverMiss
+    local function GetSkillColor(skillVal)
+        if skillVal >= checkSkill then
+            return "|cff20ff20" -- Green: guaranteed catch everywhere in zone
+        elseif skillVal >= data.neverMiss then
+            return "|cff71d5ff" -- Light Blue: guaranteed in base/inland waters
+        elseif skillVal >= (data.minSkill or 1) then
+            return "|cffffa500" -- Orange: can fish, but getaways possible
+        end
+        return "|cffff4040" -- Red: cannot fish or far below
+    end
+
+    local skillColor = GetSkillColor(playerSkill)
+    local potColor = GetSkillColor(potentialSkill)
+
+    local simpleMap = IsLeatrixSimpleMapEnabled()
+    local neverMissString = data.neverMissDisplay or tostring(data.neverMiss)
+    local displayText
+    if data.minSkill then
+        displayText = string.format("|cffffd200Fishing:|r %s%d|r |cff71d5ff(%s Never Miss)|r", skillColor, data.minSkill, neverMissString)
+    else
+        displayText = string.format("|cffffd200Fishing:|r %s%s|r |cff71d5ff(Never Miss)|r", skillColor, neverMissString)
+    end
+
+    -- Standard map rune title bar has plenty of room to also show current / max setup skill
+    if not simpleMap then
+        displayText = displayText .. string.format("  |cff777777|||r  |cffffd200Skill:|r %s%d|r|cffaaaaaa/|r%s%d|r", skillColor, playerSkill, potColor, potentialSkill)
+    end
     ind.text:SetText(displayText)
 
-    local width = ind.icon:GetWidth() + ind.text:GetStringWidth() + 8
-    ind:SetWidth(width)
+    local contentWidth = ind.icon:GetWidth() + 4 + ind.text:GetStringWidth()
 
-    -- Anchor relative to the Area Dropdown Menu
+    -- Anchor & style
     ind:ClearAllPoints()
+    ind.icon:ClearAllPoints()
 
     local anchored = false
 
-    -- Case 1: WorldMapFrame.NavBar (Modern / Classic 1.15 / Forever)
-    if WorldMapFrame.NavBar and WorldMapFrame.NavBar:IsShown() then
-        local navBar = WorldMapFrame.NavBar
-        ind:SetParent(navBar)
-        ind:SetFrameStrata("HIGH")
-        ind:SetFrameLevel(navBar:GetFrameLevel() + 5)
-
-        -- Find the last visible button in navList (the Area/Zone button with its dropdown arrow)
-        local lastBtn = nil
-        if navBar.navList and #navBar.navList > 0 then
-            for i = #navBar.navList, 1, -1 do
-                local btn = navBar.navList[i]
-                if btn and btn:IsShown() then
-                    lastBtn = btn
-                    break
-                end
-            end
-        end
-
-        if not lastBtn and navBar.homeButton and navBar.homeButton:IsShown() then
-            lastBtn = navBar.homeButton
-        end
-
-        if lastBtn then
-            ind:SetPoint("LEFT", lastBtn, "RIGHT", 10, 0)
-            anchored = true
-        end
-    end
-
-    -- Case 2: WorldMapZoneDropDown (Classic 1.12 / older dropdown menu)
-    if not anchored and WorldMapZoneDropDown and WorldMapZoneDropDown:IsShown() then
-        local parentFrame = WorldMapZoneDropDown:GetParent() or WorldMapFrame.BorderFrame or WorldMapFrame
-        ind:SetParent(parentFrame)
-        ind:SetFrameStrata("HIGH")
-        ind:SetFrameLevel(WorldMapZoneDropDown:GetFrameLevel() + 5)
-        ind:SetPoint("LEFT", WorldMapZoneDropDown, "RIGHT", 4, 2)
-        anchored = true
-    end
-
-    -- Case 3: WorldMapContinentDropDown fallback
-    if not anchored and WorldMapContinentDropDown and WorldMapContinentDropDown:IsShown() then
-        local parentFrame = WorldMapContinentDropDown:GetParent() or WorldMapFrame.BorderFrame or WorldMapFrame
-        ind:SetParent(parentFrame)
-        ind:SetFrameStrata("HIGH")
-        ind:SetFrameLevel(WorldMapContinentDropDown:GetFrameLevel() + 5)
-        ind:SetPoint("LEFT", WorldMapContinentDropDown, "RIGHT", 4, 2)
-        anchored = true
-    end
-
-    -- Case 4: Leatrix Maps "Simple map frame"
+    -- Case 1: Leatrix Maps "Simple map frame"
     -- Leatrix hides WorldMapFrame.NavBar and renders a compact 22px title bar
     -- directly above WorldMapFrame.ScrollContainer at HIGH strata / level ~2000+.
-    if not anchored and IsLeatrixSimpleMapEnabled() then
+    if simpleMap then
+        ind.isTitleBar = false
+        ind:RegisterForDrag()
+        if ind.decor then ind.decor:Hide() end
+        ind:SetHeight(22)
+        ind:SetWidth(contentWidth + 8)
+        ind.icon:SetPoint("LEFT", ind.content, "LEFT", 0, 0)
+
         local titleFrame = GetLeatrixSimpleTitleFrame()
         ind:SetParent(WorldMapFrame)
+        if ind.decor then ind.decor:SetFrameLevel(ind:GetFrameLevel()) end
+        if ind.content then ind.content:SetFrameLevel(ind:GetFrameLevel() + 2) end
 
         if titleFrame then
             local titleStrata = SafeGetFrameStrata(titleFrame, "HIGH")
             local titleLevel = SafeGetFrameLevel(titleFrame, SafeGetFrameLevel(WorldMapFrame, 0) + 2000)
             ind:SetFrameStrata(titleStrata)
             ind:SetFrameLevel(math.min(titleLevel + 10, 9999))
+            if ind.content then ind.content:SetFrameLevel(math.min(ind:GetFrameLevel() + 2, 9999)) end
 
             local holder, holderShown = FindLeatrixZoneMenuHolder(titleFrame, ind)
             if holder and not hookedLeatrixHolders[holder] and holder.HookScript then
@@ -651,6 +763,7 @@ local function UpdateMapFishingSkill()
             local baseLevel = SafeGetFrameLevel(WorldMapFrame, 0)
             ind:SetFrameStrata("HIGH")
             ind:SetFrameLevel(math.min(baseLevel + 2010, 9999))
+            if ind.content then ind.content:SetFrameLevel(math.min(ind:GetFrameLevel() + 2, 9999)) end
             local questShown = QuestMapFrame and QuestMapFrame:IsShown()
             local rightOffset = questShown and -32 or -92
             ind:SetPoint("BOTTOMRIGHT", WorldMapFrame.ScrollContainer, "TOPRIGHT", rightOffset, 0)
@@ -658,13 +771,32 @@ local function UpdateMapFishingSkill()
         end
     end
 
-    -- Case 5: General fallback on top header
+    -- Case 2: Standard WorldMapFrame — render as a runic title bar above the map
     if not anchored then
-        local parentFrame = WorldMapFrame.BorderFrame or WorldMapFrame
-        ind:SetParent(parentFrame)
+        ind.isTitleBar = true
+        ind:RegisterForDrag("LeftButton")
+        ind:SetParent(WorldMapFrame)
+        local baseLevel = SafeGetFrameLevel(WorldMapFrame, 0)
         ind:SetFrameStrata("HIGH")
-        ind:SetFrameLevel(parentFrame:GetFrameLevel() + 5)
-        ind:SetPoint("TOPLEFT", parentFrame, "TOPLEFT", 120, -5)
+        ind:SetFrameLevel(math.min(baseLevel + 20, 9999))
+        if ind.decor then
+            ind.decor:SetFrameLevel(ind:GetFrameLevel())
+            ind.decor:Show()
+        end
+        if ind.content then
+            ind.content:SetFrameLevel(math.min(ind:GetFrameLevel() + 2, 9999))
+        end
+
+        ind:SetHeight(28)
+        ind:SetWidth(contentWidth + 68)
+        ind.icon:SetPoint("LEFT", ind.content, "LEFT", 34, 0)
+
+        local isMaximized = WorldMapFrame.IsMaximized and WorldMapFrame:IsMaximized()
+        if isMaximized then
+            ind:SetPoint("TOP", WorldMapFrame, "TOP", 0, -4)
+        else
+            ind:SetPoint("BOTTOM", WorldMapFrame, "TOP", 0, -1)
+        end
     end
 
     ind:Show()
@@ -681,6 +813,7 @@ QueueUpdate = function()
         end)
     end
 end
+FH.UI.UpdateMapFishingSkill = QueueUpdate
 
 -------------------------------------------------------------------------------
 -- Initialization & Event Hooking
@@ -739,6 +872,8 @@ eventWatcher:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 eventWatcher:RegisterEvent("ZONE_CHANGED")
 eventWatcher:RegisterEvent("ZONE_CHANGED_INDOORS")
 eventWatcher:RegisterEvent("SKILL_LINES_CHANGED")
+eventWatcher:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+eventWatcher:RegisterUnitEvent("UNIT_AURA", "player")
 
 eventWatcher:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" then

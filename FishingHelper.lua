@@ -21,6 +21,7 @@ local defaultDB = {
     foodFilterFishingOnly = true,
     lureReplaceSeconds = 20,
     equipFishingPole = true,
+    showMapIndicator = true,
     savedGear = {}, -- Used to restore previous gear
     minimapPos = 45 -- Minimap button angle in degrees
 }

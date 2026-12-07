@@ -546,6 +546,34 @@ function FH.UI:Initialize()
     equipPoleCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
     self.frame.equipPoleCheck = equipPoleCheck
 
+    -- Map Fishing Bar Checkbox
+    local mapBarCheck = CreateFrame("CheckButton", "FishingHelperMapBarCheck", self.frame, "UICheckButtonTemplate")
+    mapBarCheck:SetSize(24, 24)
+    mapBarCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 185, -198)
+    mapBarCheck:SetChecked(FH.db and FH.db.showMapIndicator ~= false)
+
+    local mapBarLabel = mapBarCheck:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    mapBarLabel:SetPoint("LEFT", mapBarCheck, "RIGHT", 4, 0)
+    mapBarLabel:SetText("Map Fishing Bar")
+    mapBarCheck.label = mapBarLabel
+
+    mapBarCheck:SetScript("OnClick", function(cb)
+        if FH.db then
+            FH.db.showMapIndicator = cb:GetChecked() and true or false
+        end
+        if FH.UI and FH.UI.UpdateMapFishingSkill then
+            FH.UI.UpdateMapFishingSkill()
+        end
+    end)
+    mapBarCheck:SetScript("OnEnter", function(cb)
+        GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Map Fishing Bar")
+        GameTooltip:AddLine("Show the zone fishing skill bar on the World Map. Uncheck to hide it if you prefer a different map setup.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    mapBarCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.frame.mapBarCheck = mapBarCheck
+
     -- Lure Replacement Time Input Box (seconds)
     local lureSecLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     lureSecLabel:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -232)
@@ -790,6 +818,9 @@ function FH.UI:Initialize()
         end
         if f.equipPoleCheck then
             f.equipPoleCheck:SetChecked(FH.db and FH.db.equipFishingPole ~= false)
+        end
+        if f.mapBarCheck then
+            f.mapBarCheck:SetChecked(FH.db and FH.db.showMapIndicator ~= false)
         end
         if f.lureSecondsBox and not f.lureSecondsBox:HasFocus() then
             local val = FH.db and tonumber(FH.db.lureReplaceSeconds)
