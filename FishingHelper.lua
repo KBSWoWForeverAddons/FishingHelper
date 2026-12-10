@@ -331,7 +331,7 @@ function FH:IsAnyFood(itemID)
     return false
 end
 
-function FH:GetFoodBuffState()
+function FH:GetFoodBuffState(trackWellFed)
     if InCombatLockdown and InCombatLockdown() then
         return false, false, nil
     end
@@ -339,6 +339,7 @@ function FH:GetFoodBuffState()
     local hasFishingFoodBuff = false
     local isEating = false
     local wellFedExp = nil
+    local activeWellFed = trackWellFed and {}
 
     for i = 1, 40 do
         local auraName, expTime
@@ -368,6 +369,7 @@ function FH:GetFoodBuffState()
             isEating = true
         elseif auraName == "Well Fed" then
             local isFishingWellFed = false
+            local hasFishing = false
             local configuredIsFishingFood = self.db and self.db.foodID and self:IsFishingFood(self.db.foodID)
 
             if C_TooltipInfo then
@@ -378,7 +380,8 @@ function FH:GetFoodBuffState()
                     tipOk, tooltipData = pcall(C_TooltipInfo.GetUnitAura, "player", i, "HELPFUL")
                 end
                 if tipOk and tooltipData then
-                    local hasFishing, hasReadable = TooltipDataHasFishing(tooltipData)
+                    local hasReadable
+                    hasFishing, hasReadable = TooltipDataHasFishing(tooltipData)
                     if hasReadable and configuredIsFishingFood then
                         isFishingWellFed = hasFishing
                     else
@@ -391,6 +394,10 @@ function FH:GetFoodBuffState()
                 isFishingWellFed = true
             end
 
+            if activeWellFed and expTime and expTime > 0 then
+                activeWellFed[expTime] = activeWellFed[expTime] or hasFishing
+            end
+
             if isFishingWellFed then
                 hasFishingFoodBuff = true
                 wellFedExp = expTime
@@ -398,30 +405,56 @@ function FH:GetFoodBuffState()
         end
     end
 
-    return hasFishingFoodBuff, isEating, wellFedExp
+    return hasFishingFoodBuff, isEating, wellFedExp, activeWellFed
+end
+
+local function GetFoodCount(itemID)
+    return (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID)) or (GetItemCount and GetItemCount(itemID)) or 0
+end
+
+function FH:TrackSelectedFoodUse(itemID)
+    if not self.db or self.db.foodID ~= itemID or (InCombatLockdown and InCombatLockdown()) then return end
+
+    self.lastEatingTime = nil
+    self.pendingFoodUse = { itemID = itemID, count = GetFoodCount(itemID), time = GetTime() }
 end
 
 function FH:CheckFoodBuffTransition(silent)
-    if not self:IsForever() then return end
+    if not self:IsForever() or (InCombatLockdown and InCombatLockdown()) then return end
 
-    local hasBuff, isEating, expTime = self:GetFoodBuffState()
+    local _, isEating, _, activeWellFed = self:GetFoodBuffState(true)
+    local previousWellFed = self.activeWellFed
+    self.activeWellFed = activeWellFed
 
-    if isEating then
-        self.isEatingFood = true
-        self.wasEatingFood = true
-        self.lastEatingTime = GetTime()
-    else
-        self.isEatingFood = false
+    local now = GetTime()
+    if silent then
+        self.lastEatingTime = nil
+        self.pendingFoodUse = nil
+    elseif isEating then
+        self.lastEatingTime = now
     end
 
-    local newlyApplied = hasBuff and (
-        not self.hadFishingFoodBuff
-        or (expTime and self.lastFoodBuffExpiration and expTime > (self.lastFoodBuffExpiration + 30))
-    )
+    local foodUse = self.pendingFoodUse
+    if foodUse and (now - foodUse.time >= 25 or foodUse.itemID ~= self.db.foodID) then
+        self.pendingFoodUse = nil
+        foodUse = nil
+    end
 
-    if newlyApplied and not silent and (self.wasEatingFood or (self.lastEatingTime and (GetTime() - self.lastEatingTime) < 25)) then
-        self.wasEatingFood = false
+    local shouldAlert = false
+    if not silent and previousWellFed and self.lastEatingTime and now - self.lastEatingTime < 25 then
+        for expiration, isFishingBuff in pairs(activeWellFed) do
+            if previousWellFed[expiration] == nil
+                and (isFishingBuff or (foodUse and GetFoodCount(foodUse.itemID) < foodUse.count))
+            then
+                shouldAlert = true
+                break
+            end
+        end
+    end
+
+    if shouldAlert then
         self.lastEatingTime = nil
+        self.pendingFoodUse = nil
 
         print("|cFF00FF00Fishing Helper:|r Food buff applied!")
         if RaidNotice_AddMessage and RaidWarningFrame then
@@ -437,10 +470,7 @@ function FH:CheckFoodBuffTransition(silent)
         end
     end
 
-    self.hadFishingFoodBuff = hasBuff
-    self.lastFoodBuffExpiration = expTime
-
-    if self.UpdateMacro then
+    if not silent and self.UpdateMacro then
         self:UpdateMacro()
     end
 end
@@ -1322,9 +1352,9 @@ function FH:UpdateMacro()
                 ApplyMacro(macroStr, foodIcon, foodName)
                 return
             else
-                local foodCount = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(foodID)) or (GetItemCount and GetItemCount(foodID)) or 0
+                local foodCount = GetFoodCount(foodID)
                 if foodName and foodCount > 0 then
-                    ApplyMacro("/use " .. foodName, foodIcon, foodName)
+                    ApplyMacro("/run FishingHelper:TrackSelectedFoodUse(" .. foodID .. ")\n/use " .. foodName, foodIcon, foodName)
                     return
                 end
             end
@@ -1432,6 +1462,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
         FH:TrackNormalGear()
+        FH:CheckFoodBuffTransition(true)
         if FH.UpdateMacro then FH:UpdateMacro() end
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
