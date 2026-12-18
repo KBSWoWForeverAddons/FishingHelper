@@ -221,7 +221,7 @@ function FH.UI:Initialize()
     local isForever = FH.IsForever and FH:IsForever()
     local frameWidth = isForever and 365 or 345
     self.frame = CreateFrame("Frame", "FishingHelperFrame", UIParent, "BasicFrameTemplateWithInset")
-    self.frame:SetSize(frameWidth, 375)
+    self.frame:SetSize(frameWidth, 401)
     self.frame:SetFrameStrata("HIGH")
     self.frame:SetFrameLevel(10)
     self.frame:SetToplevel(true)
@@ -630,192 +630,157 @@ function FH.UI:Initialize()
     lureSecondsBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
     self.frame.lureSecondsBox = lureSecondsBox
 
-    -- Screen blocker to cancel binding mode when clicking outside the frame
+    -- Clicking outside the panel cancels key capture.
     local blocker = CreateFrame("Button", "FishingHelperSettingsBlocker", UIParent)
     blocker:SetAllPoints(UIParent)
     blocker:SetFrameStrata("HIGH")
     blocker:SetFrameLevel(5)
     blocker:Hide()
 
-    blocker:SetScript("OnClick", function(blockerSelf)
-        if self.frame.castRow and self.frame.castRow.isBinding then
-            self.frame.castRow:StopBinding()
+    local bindingButtons = {}
+    local activeBindingButton
+
+    local function UpdateBindingButtons()
+        for _, button in ipairs(bindingButtons) do
+            if button ~= activeBindingButton then
+                local key = select(button.slot, GetBindingKey(button.command))
+                button:SetText(key or "|cff888888Not Bound|r")
+            end
         end
-        if self.frame.stopRow and self.frame.stopRow.isBinding then
-            self.frame.stopRow:StopBinding()
+    end
+
+    local function StopBinding()
+        if not activeBindingButton then return end
+        activeBindingButton:EnableKeyboard(false)
+        if not InCombatLockdown() then
+            activeBindingButton:SetPropagateKeyboardInput(true)
         end
-        blockerSelf:Hide()
-    end)
-    self.frame.blocker = blocker
+        activeBindingButton = nil
+        blocker:Hide()
+        UpdateBindingButtons()
+    end
+
+    blocker:SetScript("OnClick", StopBinding)
+
+    local function FinishBinding(button, key)
+        if InCombatLockdown() then
+            StopBinding()
+            return
+        end
+
+        local command = button.command
+        local oldKey = select(button.slot, GetBindingKey(command))
+        -- A key already assigned to this action counts as a single binding.
+        if key and GetBindingAction(key) == command then
+            StopBinding()
+            return
+        end
+
+        -- Keep the old binding if the game rejects the new one.
+        if not key or SetBinding(key, command) then
+            if oldKey then SetBinding(oldKey) end
+            local set = GetCurrentBindingSet and GetCurrentBindingSet() or 1
+            if set ~= 1 and set ~= 2 then set = 1 end
+            if SaveBindings then SaveBindings(set) end
+        end
+
+        StopBinding()
+    end
+
+    local function ModifiedKey(key)
+        local modifier = ""
+        if IsShiftKeyDown() then modifier = modifier .. "SHIFT-" end
+        if IsControlKeyDown() then modifier = modifier .. "CTRL-" end
+        if IsAltKeyDown() then modifier = modifier .. "ALT-" end
+        return modifier .. key
+    end
+
+    local mouseKeys = { RightButton = "BUTTON2", MiddleButton = "BUTTON3" }
+    local modifierKeys = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true }
 
     local function CreateKeybindRow(parent, labelText, command, yOffset)
         local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         label:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, yOffset - 4)
         label:SetText(labelText)
 
-        local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-        btn:SetSize(135, 22)
-        btn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -18, yOffset)
-        btn:RegisterForClicks("AnyUp")
-        btn:EnableMouseWheel(true)
+        for slot = 1, 2 do
+            local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+            button:SetSize(100, 22)
+            button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -18 - (2 - slot) * 106, yOffset)
+            button:RegisterForClicks("AnyUp")
+            button:EnableMouseWheel(true)
+            button:EnableKeyboard(false)
+            button:SetPropagateKeyboardInput(true)
+            button.slot = slot
+            button.command = command
+            bindingButtons[#bindingButtons + 1] = button
 
-        btn:EnableKeyboard(false)
-        btn:SetPropagateKeyboardInput(true)
+            button:SetScript("OnClick", function(btn, mouseButton)
+                if btn == activeBindingButton then
+                    if mouseButton == "LeftButton" then
+                        StopBinding()
+                    else
+                        FinishBinding(btn, ModifiedKey(mouseKeys[mouseButton] or mouseButton:upper()))
+                    end
+                elseif not InCombatLockdown() then
+                    StopBinding()
+                    activeBindingButton = btn
+                    btn:SetText("|cFF00FF00Press Key...|r")
+                    btn:EnableKeyboard(true)
+                    btn:SetPropagateKeyboardInput(false)
+                    blocker:Show()
+                end
+            end)
 
-        function btn:UpdateText()
-            local key = GetBindingKey(command)
-            if key then
-                self:SetText(key)
-            else
-                self:SetText("|cff888888Not Bound|r")
-            end
-        end
-
-        local function SaveKeyBindings()
-            local set = GetCurrentBindingSet and GetCurrentBindingSet() or 1
-            if set ~= 1 and set ~= 2 then set = 1 end
-            if SaveBindings then SaveBindings(set) end
-        end
-
-        function btn:StopBinding(skipTextUpdate)
-            self.isBinding = false
-            self:EnableKeyboard(false)
-            if not InCombatLockdown() then
-                self:SetPropagateKeyboardInput(true)
-            end
-            if not skipTextUpdate then
-                self:UpdateText()
-            end
-            if parent.blocker then parent.blocker:Hide() end
-        end
-
-        btn:UpdateText()
-        btn.isBinding = false
-
-        btn:SetScript("OnClick", function(self, button)
-            if self.isBinding then
-                if button == "LeftButton" then
-                    self:StopBinding()
+            button:SetScript("OnKeyDown", function(btn, key)
+                if btn ~= activeBindingButton or modifierKeys[key] then return end
+                if key == "ESCAPE" then
+                    FinishBinding(btn)
                 else
-                    local mouseMap = {
-                        RightButton = "BUTTON2",
-                        MiddleButton = "BUTTON3",
-                    }
-                    local keyName = mouseMap[button] or string.upper(button)
-
-                    local modifier = ""
-                    if IsShiftKeyDown() then modifier = modifier .. "SHIFT-" end
-                    if IsControlKeyDown() then modifier = modifier .. "CTRL-" end
-                    if IsAltKeyDown() then modifier = modifier .. "ALT-" end
-
-                    local finalKey = modifier .. keyName
-
-                    local key1, key2 = GetBindingKey(command)
-                    if key1 then SetBinding(key1, nil) end
-                    if key2 then SetBinding(key2, nil) end
-
-                    SetBinding(finalKey, command)
-                    SaveKeyBindings()
-
-                    self:StopBinding()
+                    FinishBinding(btn, ModifiedKey(key))
                 end
-            else
-                if parent.castRow and parent.castRow ~= self and parent.castRow.isBinding then
-                    parent.castRow:StopBinding()
+            end)
+
+            button:SetScript("OnMouseWheel", function(btn, delta)
+                if btn == activeBindingButton then
+                    FinishBinding(btn, ModifiedKey(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN"))
                 end
-                if parent.stopRow and parent.stopRow ~= self and parent.stopRow.isBinding then
-                    parent.stopRow:StopBinding()
-                end
-
-                self.isBinding = true
-                self:SetText("|cFF00FF00Press Key...|r")
-                self:EnableKeyboard(true)
-                if not InCombatLockdown() then
-                    self:SetPropagateKeyboardInput(false)
-                end
-                if parent.blocker then parent.blocker:Show() end
-            end
-        end)
-
-        btn:SetScript("OnKeyDown", function(self, key)
-            if not self.isBinding then return end
-
-            if key == "LSHIFT" or key == "RSHIFT" or key == "LCTRL" or key == "RCTRL" or key == "LALT" or key == "RALT" then
-                return
-            end
-
-            if key == "ESCAPE" then
-                local key1, key2 = GetBindingKey(command)
-                if key1 then SetBinding(key1, nil) end
-                if key2 then SetBinding(key2, nil) end
-                SaveKeyBindings()
-                self:StopBinding()
-                return
-            end
-
-            local modifier = ""
-            if IsShiftKeyDown() then modifier = modifier .. "SHIFT-" end
-            if IsControlKeyDown() then modifier = modifier .. "CTRL-" end
-            if IsAltKeyDown() then modifier = modifier .. "ALT-" end
-
-            local finalKey = modifier .. key
-
-            local key1, key2 = GetBindingKey(command)
-            if key1 then SetBinding(key1, nil) end
-            if key2 then SetBinding(key2, nil) end
-
-            SetBinding(finalKey, command)
-            SaveKeyBindings()
-
-            self:StopBinding()
-        end)
-
-        btn:SetScript("OnMouseWheel", function(self, delta)
-            if not self.isBinding then return end
-
-            local keyName = delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN"
-
-            local modifier = ""
-            if IsShiftKeyDown() then modifier = modifier .. "SHIFT-" end
-            if IsControlKeyDown() then modifier = modifier .. "CTRL-" end
-            if IsAltKeyDown() then modifier = modifier .. "ALT-" end
-
-            local finalKey = modifier .. keyName
-
-            local key1, key2 = GetBindingKey(command)
-            if key1 then SetBinding(key1, nil) end
-            if key2 then SetBinding(key2, nil) end
-
-            SetBinding(finalKey, command)
-            SaveKeyBindings()
-
-            self:StopBinding()
-        end)
-
-        btn:SetScript("OnHide", function(self)
-            if self.isBinding then
-                self:StopBinding()
-            end
-        end)
-
-        return btn
+            end)
+        end
     end
 
-    self.frame.castRow = CreateKeybindRow(self.frame, "Cast Fishing Key:", "CLICK FishingHelperMainButton:LeftButton", -260)
-    self.frame.stopRow = CreateKeybindRow(self.frame, "Stop Fishing Key:", "CLICK FishingHelperStopButton:LeftButton", -288)
+    CreateKeybindRow(self.frame, "Cast Fishing Key:", FH.castFishingBinding, -260)
+
+    local castAndReelCheck = CreateFrame("CheckButton", nil, self.frame, "UICheckButtonTemplate")
+    castAndReelCheck:SetSize(24, 24)
+    castAndReelCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -286)
+    castAndReelCheck:SetChecked(FH.db.castAndReel)
+
+    local castAndReelLabel = castAndReelCheck:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    castAndReelLabel:SetPoint("LEFT", castAndReelCheck, "RIGHT", 4, 0)
+    castAndReelLabel:SetText("Cast and Reel with One Key")
+
+    castAndReelCheck:SetScript("OnClick", function(cb)
+        FH.db.castAndReel = cb:GetChecked() and true or false
+        FH:UpdateReelBindings()
+    end)
+    castAndReelCheck:SetScript("OnEnter", function(cb)
+        GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Cast and Reel with One Key")
+        GameTooltip:AddLine("Turn on Enable Interact Key in WoW's Controls settings. Press your Cast Fishing key to cast, then press it again when the bobber splashes.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    castAndReelCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    CreateKeybindRow(self.frame, "Stop Fishing Key:", "CLICK FishingHelperStopButton:LeftButton", -314)
 
     local note = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    note:SetPoint("TOP", self.frame, "TOP", 0, -316)
-    note:SetText("Press ESC to clear a keybind.")
+    note:SetPoint("TOP", self.frame, "TOP", 0, -342)
+    note:SetText("Select a slot, then press Esc to clear it.")
 
     self.frame:HookScript("OnShow", function(f)
         if f.Raise then f:Raise() end
-        if f.castRow and f.castRow.UpdateText then
-            f.castRow:UpdateText()
-        end
-        if f.stopRow and f.stopRow.UpdateText then
-            f.stopRow:UpdateText()
-        end
+        UpdateBindingButtons()
         if f.equipPoleCheck then
             f.equipPoleCheck:SetChecked(FH.db and FH.db.equipFishingPole ~= false)
         end
@@ -831,17 +796,10 @@ function FH.UI:Initialize()
         self:UpdateSkillDisplay()
     end)
 
-    self.frame:HookScript("OnHide", function(f)
-        if f.castRow and f.castRow.isBinding then
-            f.castRow:StopBinding()
-        end
-        if f.stopRow and f.stopRow.isBinding then
-            f.stopRow:StopBinding()
-        end
-        if f.blocker then
-            f.blocker:Hide()
-        end
-    end)
+    self.frame:HookScript("OnHide", StopBinding)
+    self.frame:RegisterEvent("UPDATE_BINDINGS")
+    self.frame:SetScript("OnEvent", UpdateBindingButtons)
+    UpdateBindingButtons()
 
     -- Minimap Button
     if self.CreateMinimapButton then

@@ -3,8 +3,9 @@ local FH = {}
 addonTable[1] = FH
 _G["FishingHelper"] = FH
 
+FH.castFishingBinding = "CLICK FishingHelperMainButton:LeftButton"
 _G["BINDING_HEADER_FISHINGHELPER"] = "Fishing Helper"
-_G["BINDING_NAME_CLICK FishingHelperMainButton:LeftButton"] = "Fishing Helper: Cast Fishing"
+_G["BINDING_NAME_" .. FH.castFishingBinding] = "Fishing Helper: Cast Fishing"
 _G["BINDING_NAME_CLICK FishingHelperStopButton:LeftButton"] = "Fishing Helper: Stop Fishing"
 
 -- Default database
@@ -21,6 +22,7 @@ local defaultDB = {
     foodFilterFishingOnly = true,
     lureReplaceSeconds = 20,
     equipFishingPole = true,
+    castAndReel = false,
     showMapIndicator = true,
     savedGear = {}, -- Used to restore previous gear
     minimapPos = 45 -- Minimap button angle in degrees
@@ -202,6 +204,7 @@ frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("UPDATE_BINDINGS")
 frame:RegisterEvent("BAG_UPDATE")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
@@ -224,6 +227,28 @@ end
 
 local function IsSecretValue(val)
     return issecretvalue and issecretvalue(val)
+end
+
+local hasReelBinding = false
+local updatingReelBindings = false
+
+function FH:UpdateReelBindings()
+    if updatingReelBindings or InCombatLockdown() then return end
+    local shouldReel = self.db and self.db.castAndReel and self.isChannelingFishing
+    if not shouldReel and not hasReelBinding then return end
+
+    updatingReelBindings = true
+    if hasReelBinding then
+        ClearOverrideBindings(frame)
+        hasReelBinding = false
+    end
+    if shouldReel then
+        for _, key in ipairs({ GetBindingKey(self.castFishingBinding) }) do
+            SetOverrideBinding(frame, true, key, "INTERACTTARGET")
+            hasReelBinding = true
+        end
+    end
+    updatingReelBindings = false
 end
 
 function FH:IsForever()
@@ -1489,6 +1514,11 @@ frame:SetScript("OnEvent", function(self, event, ...)
             end
         end
     elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        local name, _, _, _, _, _, _, spellID = UnitChannelInfo("player")
+        if not IsSecretValue(name) and not IsSecretValue(spellID) then
+            FH.isChannelingFishing = IsFishingSpellCast("player", name, spellID)
+        end
+        FH:UpdateReelBindings()
         FH.foodBuffDirty = true
         if FH.UI and FH.UI.CreateMinimapButton then
             FH.UI:CreateMinimapButton()
@@ -1507,12 +1537,15 @@ frame:SetScript("OnEvent", function(self, event, ...)
         if event == "PLAYER_LOGIN" then
             self:UnregisterEvent("PLAYER_LOGIN")
         end
+    elseif event == "UPDATE_BINDINGS" then
+        FH:UpdateReelBindings()
     elseif event == "SKILL_LINES_CHANGED" then
         if FH.UI and FH.UI.frame and FH.UI.frame:IsShown() and FH.UI.UpdateSkillDisplay then
             FH.UI:UpdateSkillDisplay()
             ScheduleSkillDisplayUpdate(0.3)
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        FH:UpdateReelBindings()
         FH.foodBuffDirty = true
         FH:TrackNormalGear()
         FH:CheckFoodBuffTransition(true)
@@ -1583,12 +1616,14 @@ frame:SetScript("OnEvent", function(self, event, ...)
         local unitTarget = ...
         if unitTarget == "player" and IsFishingSpellCast(unitTarget, select(2, ...)) then
             FH.isChannelingFishing = true
+            FH:UpdateReelBindings()
             FH:EnhanceVolume()
         end
     elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then
         local unitTarget = ...
         if unitTarget == "player" and (FH.isChannelingFishing or IsFishingSpellCast(unitTarget, select(2, ...))) then
             FH.isChannelingFishing = false
+            FH:UpdateReelBindings()
             C_Timer.After(1, function()
                 if not FH.isChannelingFishing then
                     FH:RestoreVolume()
