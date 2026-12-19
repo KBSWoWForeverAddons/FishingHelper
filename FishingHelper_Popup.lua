@@ -30,7 +30,14 @@ function FH.UI:CreateItemPopup()
     local filterLabel = filterCheck:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     filterLabel:SetPoint("LEFT", filterCheck, "RIGHT", 4, 0)
     filterLabel:SetText("Fishing Food Only")
-    filterCheck.label = filterLabel
+    filterCheck:SetHitRectInsets(0, -filterLabel:GetStringWidth() - 4, 0, 0)
+    filterCheck:SetScript("OnEnter", function(cb)
+        GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Fishing Food Only")
+        GameTooltip:AddLine("Show only food that grants a fishing bonus. Uncheck to choose any supported food from your bags.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    filterCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
     filterCheck:SetScript("OnClick", function(cb)
         if FH.db then
             FH.db.foodFilterFishingOnly = cb:GetChecked() and true or false
@@ -156,6 +163,7 @@ function FH.UI:ShowItemPopup(slotBtn, filterFunc, slotID, dbKey)
             btn:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetItemByID(self.itemID)
+                GameTooltip:AddLine("Click to assign this item to the slot.", 1, 1, 1, true)
                 GameTooltip:Show()
             end)
 

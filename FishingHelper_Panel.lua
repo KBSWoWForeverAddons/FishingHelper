@@ -2,6 +2,20 @@ local addonName, addonTable = ...
 local FH = addonTable[1]
 FH.UI = FH.UI or {}
 
+local function ShowTooltip(owner, title, description)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(title)
+    GameTooltip:AddLine(description, 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+local function SetControlTooltip(control, title, description)
+    control:HookScript("OnEnter", function(owner)
+        ShowTooltip(owner, title, description)
+    end)
+    control:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 local function SetButtonTexture(btn, texture)
     if btn.SetItemButtonTexture then
         btn:SetItemButtonTexture(texture)
@@ -85,6 +99,7 @@ local function CreateItemSlot(parent, name, size, labelText, dbKey, slotID)
     btn.label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     btn.label:SetPoint("BOTTOM", btn, "TOP", 0, 2)
     btn.label:SetText(labelText)
+    btn:SetHitRectInsets(0, 0, -14, 0)
 
     -- Function to update icon
     btn.UpdateIcon = function(self)
@@ -201,12 +216,22 @@ local function CreateItemSlot(parent, name, size, labelText, dbKey, slotID)
     -- Tooltip
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        local currentID = slotID and FH.db.outfit[slotID] or FH.db[dbKey]
+        local currentID = slotID and FH.db.outfit[slotID] or (dbKey and FH.db[dbKey])
         if currentID then
             GameTooltip:SetItemByID(currentID)
         else
-            GameTooltip:SetText("Drop " .. labelText .. " here.\nRight-click to clear.")
+            GameTooltip:SetText(labelText)
         end
+        local purpose = "Equips this item when you use Cast Fishing."
+        if slotID == 16 then
+            purpose = "Equips this pole when you use Cast Fishing and Equip Fishing Pole is enabled."
+        elseif dbKey == "foodID" then
+            purpose = "Eats this food before casting when Well Fed is missing. The number shows how many are in your bags."
+        elseif dbKey == "lureID" then
+            purpose = "Applies this lure to your equipped fishing pole when it needs refreshing. The number shows how many are in your bags."
+        end
+        GameTooltip:AddLine(purpose, 1, 1, 1, true)
+        GameTooltip:AddLine("Click to pick an item, drag one here to assign it, or right-click to clear.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
@@ -216,15 +241,49 @@ local function CreateItemSlot(parent, name, size, labelText, dbKey, slotID)
     return btn
 end
 
+function FH.UI:RegisterSettingsCategory()
+    local panel = CreateFrame("Frame")
+    panel.name = "Fishing Helper"
+
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText(panel.name)
+
+    local openButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    openButton:SetSize(186, 26)
+    openButton:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -16)
+    openButton:SetText("Open Fishing Helper")
+    SetControlTooltip(openButton, "Open Fishing Helper", "Open the fishing window. Use Advanced for keybindings and addon options.")
+    openButton:SetScript("OnClick", function()
+        if InCombatLockdown() then
+            print("|cFFFF0000Fishing Helper:|r Open Fishing Helper after combat.")
+            return
+        end
+        local optionsFrame = (SettingsPanel and SettingsPanel:IsShown() and SettingsPanel) or InterfaceOptionsFrame
+        if optionsFrame and optionsFrame:IsShown() then
+            HideUIPanel(optionsFrame)
+        end
+        self.frame:Show()
+        self.frame:Raise()
+    end)
+
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+        Settings.RegisterAddOnCategory(category)
+    elseif InterfaceOptions_AddCategory then
+        InterfaceOptions_AddCategory(panel)
+    end
+end
+
 function FH.UI:Initialize()
-    -- Main Frame
     local isForever = FH.IsForever and FH:IsForever()
-    local frameWidth = isForever and 365 or 345
+    local compactWidth, compactHeight = 370, 238
     self.frame = CreateFrame("Frame", "FishingHelperFrame", UIParent, "BasicFrameTemplateWithInset")
-    self.frame:SetSize(frameWidth, 401)
+    self.frame:SetSize(compactWidth, compactHeight)
     self.frame:SetFrameStrata("HIGH")
     self.frame:SetFrameLevel(10)
     self.frame:SetToplevel(true)
+    self.frame:SetClampedToScreen(true)
     self.frame:EnableKeyboard(false)
     self.frame:SetPropagateKeyboardInput(true)
 
@@ -254,6 +313,9 @@ function FH.UI:Initialize()
     local titleAnchor = self.frame.TitleBg or self.frame.TitleContainer or self.frame
     self.frame.title:SetPoint("LEFT", titleAnchor, "LEFT", 5, 0)
     self.frame.title:SetText("Fishing Helper")
+    if self.frame.CloseButton then
+        SetControlTooltip(self.frame.CloseButton, "Close Fishing Helper", "Hide this window. Open it again with /fh or the minimap button.")
+    end
 
     self.frame:SetMovable(true)
     self.frame:EnableMouse(true)
@@ -264,6 +326,15 @@ function FH.UI:Initialize()
         local point, relativeTo, relativePoint, xOfs, yOfs = self:GetPoint()
         FH.db.framePosition = { point = point, relativePoint = relativePoint, xOfs = xOfs, yOfs = yOfs }
     end)
+
+    local overview = CreateFrame("Frame", nil, self.frame)
+    overview:SetAllPoints()
+    local bindingPage = CreateFrame("Frame", nil, self.frame)
+    bindingPage:SetAllPoints()
+    bindingPage:Hide()
+    local optionsPage = CreateFrame("Frame", nil, self.frame)
+    optionsPage:SetAllPoints()
+    optionsPage:Hide()
 
     -- Main Action Button (Secure)
     self.mainButton = CreateFrame("Button", "FishingHelperMainButton", self.frame, "SecureActionButtonTemplate")
@@ -320,16 +391,19 @@ function FH.UI:Initialize()
         end
         PickupMacro(macroName)
     end)
+    SetControlTooltip(self.mainButton, "Cast Fishing",
+        "Click to equip configured gear, prepare a lure or food, or cast Fishing. Each press performs the next action. Drag to your action bar to create the FishHelper macro, or set a shortcut in Advanced > Keybindings.")
 
     -- Main Button Label
     local mbLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     mbLabel:SetPoint("LEFT", self.mainButton, "RIGHT", 10, 0)
-    mbLabel:SetText("Drag this spell or\nbind a key to fish.")
+    mbLabel:SetText("Cast Fishing\nDrag to action bar")
+    self.mainButton:SetHitRectInsets(0, -mbLabel:GetStringWidth() - 10, 0, 0)
 
     -- Open UI Macro Button (Draggable)
-    self.openMacroButton = CreateFrame("Button", "FishingHelperOpenMacroButton", self.frame)
-    self.openMacroButton:SetSize(40, 40)
-    self.openMacroButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -82)
+    self.openMacroButton = CreateFrame("Button", "FishingHelperOpenMacroButton", optionsPage)
+    self.openMacroButton:SetSize(32, 32)
+    self.openMacroButton:SetPoint("TOPLEFT", 18, -183)
 
     self.openMacroButton.icon = self.openMacroButton:CreateTexture("FishingHelperOpenMacroButtonIconTexture", "BACKGROUND")
     self.openMacroButton.icon:SetAllPoints()
@@ -380,22 +454,17 @@ function FH.UI:Initialize()
     self.openMacroButton:RegisterForDrag("LeftButton")
     self.openMacroButton:SetScript("OnDragStart", PickupOpenMacro)
     self.openMacroButton:SetScript("OnClick", PickupOpenMacro)
-    self.openMacroButton:SetScript("OnEnter", function(btn)
-        GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Open Fishing Helper Macro")
-        GameTooltip:AddLine("Drag (or click) to place a global /fh macro on your action bar to toggle this window.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    self.openMacroButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    local openMacroLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    SetControlTooltip(self.openMacroButton, "Open Fishing Helper Macro",
+        "Click or drag to pick up a /fh macro. Drop it on your action bar to open or close Fishing Helper from there.")
+    local openMacroLabel = optionsPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     openMacroLabel:SetPoint("LEFT", self.openMacroButton, "RIGHT", 10, 0)
-    openMacroLabel:SetText("Drag to bar to\nopen this window.")
+    openMacroLabel:SetText("Drag to add a window shortcut")
+    self.openMacroButton:SetHitRectInsets(0, -openMacroLabel:GetStringWidth() - 10, 0, 0)
 
     -- Fishing Skill Readout (Top Right)
-    local skillBox = CreateFrame("Frame", "FishingHelperSkillBox", self.frame)
+    local skillBox = CreateFrame("Frame", "FishingHelperSkillBox", overview)
     skillBox:SetSize(154, 96)
-    skillBox:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -14, -28)
+    skillBox:SetPoint("TOPRIGHT", overview, "TOPRIGHT", -18, -28)
     skillBox:EnableMouse(true)
 
     local skillBg = skillBox:CreateTexture(nil, "BACKGROUND")
@@ -462,71 +531,65 @@ function FH.UI:Initialize()
     stopText:SetPoint("CENTER", 0, 1)
     self.stopButton:SetFontString(stopText)
     self.stopButton:SetText("Stop Fishing")
+    SetControlTooltip(self.stopButton, "Stop Fishing",
+        "Stop your fishing session, restore the gear you wore before fishing, and restore your previous Auto Loot setting.")
 
     -- WoW Keybindings Button
-    local openWoWBindingsBtn = CreateFrame("Button", "FishingHelperOpenWoWBindingsButton", self.frame, "UIPanelButtonTemplate")
-    openWoWBindingsBtn:SetSize(125, 22)
-    openWoWBindingsBtn:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -18, 12)
+    local openWoWBindingsBtn = CreateFrame("Button", "FishingHelperOpenWoWBindingsButton", bindingPage, "UIPanelButtonTemplate")
+    openWoWBindingsBtn:SetSize(152, 24)
+    openWoWBindingsBtn:SetPoint("TOPRIGHT", bindingPage, "TOPRIGHT", -18, -199)
     openWoWBindingsBtn:SetText("WoW Keybindings")
     openWoWBindingsBtn:SetScript("OnClick", function()
+        if not InCombatLockdown() then self.frame:Hide() end
         FH:OpenKeybindingsMenu()
     end)
-    openWoWBindingsBtn:SetScript("OnEnter", function(btn)
-        GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Open WoW Keybindings")
-        GameTooltip:AddLine("Open the standard WoW Keybindings menu.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    openWoWBindingsBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    SetControlTooltip(openWoWBindingsBtn, "WoW Keybindings",
+        "Open the game's full Keybindings menu to view or change bindings for WoW and your addons.")
 
     -- Grid of configuration slots
     -- Slots: Pole(16), Hat(1), Gloves(10), Boots(8), [Food(Forever)], Lure(custom db key)
     local spacing = 52
     local slotCount = isForever and 6 or 5
     local totalSlotsWidth = (slotCount - 1) * spacing + 37
-    local startX = math.floor((frameWidth - totalSlotsWidth) / 2)
-    local startY = -152
+    local startX = -math.floor(totalSlotsWidth / 2)
+    local startY = -158
 
-    self.slotPole = CreateItemSlot(self.frame, "FHSlotPole", 37, "Pole", nil, 16)
-    self.slotPole:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX, startY)
+    self.slotPole = CreateItemSlot(overview, "FHSlotPole", 37, "Pole", nil, 16)
+    self.slotPole:SetPoint("TOPLEFT", overview, "TOP", startX, startY)
 
-    self.slotHat = CreateItemSlot(self.frame, "FHSlotHat", 37, "Hat", nil, 1)
-    self.slotHat:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing, startY)
+    self.slotHat = CreateItemSlot(overview, "FHSlotHat", 37, "Hat", nil, 1)
+    self.slotHat:SetPoint("TOPLEFT", overview, "TOP", startX + spacing, startY)
 
-    self.slotGloves = CreateItemSlot(self.frame, "FHSlotGloves", 37, "Gloves", nil, 10)
-    self.slotGloves:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 2, startY)
+    self.slotGloves = CreateItemSlot(overview, "FHSlotGloves", 37, "Gloves", nil, 10)
+    self.slotGloves:SetPoint("TOPLEFT", overview, "TOP", startX + spacing * 2, startY)
 
-    self.slotBoots = CreateItemSlot(self.frame, "FHSlotBoots", 37, "Boots", nil, 8)
-    self.slotBoots:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 3, startY)
+    self.slotBoots = CreateItemSlot(overview, "FHSlotBoots", 37, "Boots", nil, 8)
+    self.slotBoots:SetPoint("TOPLEFT", overview, "TOP", startX + spacing * 3, startY)
 
     if isForever then
-        self.slotFood = CreateItemSlot(self.frame, "FHSlotFood", 37, "Food", "foodID", nil)
-        self.slotFood:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 4, startY)
+        self.slotFood = CreateItemSlot(overview, "FHSlotFood", 37, "Food", "foodID", nil)
+        self.slotFood:SetPoint("TOPLEFT", overview, "TOP", startX + spacing * 4, startY)
 
         self.slotFood.count = self.slotFood:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
         self.slotFood.count:SetPoint("BOTTOMRIGHT", self.slotFood, "BOTTOMRIGHT", -2, 2)
 
-        self.slotLure = CreateItemSlot(self.frame, "FHSlotLure", 37, "Lure", "lureID", nil)
-        self.slotLure:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 5, startY)
-    else
-        self.slotLure = CreateItemSlot(self.frame, "FHSlotLure", 37, "Lure", "lureID", nil)
-        self.slotLure:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX + spacing * 4, startY)
     end
 
-    -- Lure count text overlay
+    self.slotLure = CreateItemSlot(overview, "FHSlotLure", 37, "Lure", "lureID", nil)
+    self.slotLure:SetPoint("TOPLEFT", overview, "TOP", startX + spacing * (slotCount - 1), startY)
     self.slotLure.count = self.slotLure:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     self.slotLure.count:SetPoint("BOTTOMRIGHT", self.slotLure, "BOTTOMRIGHT", -2, 2)
 
     -- Equip Fishing Pole Checkbox
-    local equipPoleCheck = CreateFrame("CheckButton", "FishingHelperEquipPoleCheck", self.frame, "UICheckButtonTemplate")
+    local equipPoleCheck = CreateFrame("CheckButton", "FishingHelperEquipPoleCheck", optionsPage, "UICheckButtonTemplate")
     equipPoleCheck:SetSize(24, 24)
-    equipPoleCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -198)
+    equipPoleCheck:SetPoint("TOPLEFT", optionsPage, "TOPLEFT", 18, -83)
     equipPoleCheck:SetChecked(FH.db and FH.db.equipFishingPole ~= false)
 
     local equipPoleLabel = equipPoleCheck:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     equipPoleLabel:SetPoint("LEFT", equipPoleCheck, "RIGHT", 4, 0)
     equipPoleLabel:SetText("Equip Fishing Pole")
-    equipPoleCheck.label = equipPoleLabel
+    equipPoleCheck:SetHitRectInsets(0, -equipPoleLabel:GetStringWidth() - 4, 0, 0)
 
     equipPoleCheck:SetScript("OnClick", function(cb)
         if FH.db then
@@ -537,25 +600,20 @@ function FH.UI:Initialize()
         if FH.UpdateStopMacro then FH:UpdateStopMacro() end
         if FH.UI and FH.UI.UpdateSkillDisplay then FH.UI:UpdateSkillDisplay() end
     end)
-    equipPoleCheck:SetScript("OnEnter", function(cb)
-        GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Equip Fishing Pole")
-        GameTooltip:AddLine("When checked, automatically equips the configured Fishing Pole. Uncheck to prevent accidental pole swaps while still applying lures to any currently equipped fishing pole.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    equipPoleCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    SetControlTooltip(equipPoleCheck, "Equip Fishing Pole",
+        "Equip the pole in your fishing outfit when you use Cast Fishing. With this off, Fishing Helper can still apply lures to the pole you have equipped.")
     self.frame.equipPoleCheck = equipPoleCheck
 
     -- Map Fishing Bar Checkbox
-    local mapBarCheck = CreateFrame("CheckButton", "FishingHelperMapBarCheck", self.frame, "UICheckButtonTemplate")
+    local mapBarCheck = CreateFrame("CheckButton", "FishingHelperMapBarCheck", optionsPage, "UICheckButtonTemplate")
     mapBarCheck:SetSize(24, 24)
-    mapBarCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 185, -198)
+    mapBarCheck:SetPoint("TOPLEFT", optionsPage, "TOPLEFT", 18, -115)
     mapBarCheck:SetChecked(FH.db and FH.db.showMapIndicator ~= false)
 
     local mapBarLabel = mapBarCheck:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     mapBarLabel:SetPoint("LEFT", mapBarCheck, "RIGHT", 4, 0)
     mapBarLabel:SetText("Map Fishing Bar")
-    mapBarCheck.label = mapBarLabel
+    mapBarCheck:SetHitRectInsets(0, -mapBarLabel:GetStringWidth() - 4, 0, 0)
 
     mapBarCheck:SetScript("OnClick", function(cb)
         if FH.db then
@@ -565,29 +623,28 @@ function FH.UI:Initialize()
             FH.UI.UpdateMapFishingSkill()
         end
     end)
-    mapBarCheck:SetScript("OnEnter", function(cb)
-        GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Map Fishing Bar")
-        GameTooltip:AddLine("Show the zone fishing skill bar on the World Map. Uncheck to hide it if you prefer a different map setup.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    mapBarCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    SetControlTooltip(mapBarCheck, "Map Fishing Bar",
+        "Show the zone's minimum fishing skill and the skill needed to keep fish from getting away on the World Map.")
     self.frame.mapBarCheck = mapBarCheck
 
     -- Lure Replacement Time Input Box (seconds)
-    local lureSecLabel = self.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    lureSecLabel:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -232)
-    lureSecLabel:SetText("Reapply Lure Under:")
+    local lureRow = CreateFrame("Frame", nil, optionsPage)
+    lureRow:SetSize(262, 24)
+    lureRow:SetPoint("TOPLEFT", 18, -147)
+    lureRow:EnableMouse(true)
+    local lureSecLabel = lureRow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    lureSecLabel:SetPoint("LEFT", 0, 0)
+    lureSecLabel:SetText("Reapply Lure Under")
 
-    local lureSecondsBox = CreateFrame("EditBox", "FishingHelperLureSecondsBox", self.frame, "InputBoxTemplate")
+    local lureSecondsBox = CreateFrame("EditBox", "FishingHelperLureSecondsBox", lureRow, "InputBoxTemplate")
     lureSecondsBox:SetSize(50, 20)
-    lureSecondsBox:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -44, -228)
+    lureSecondsBox:SetPoint("LEFT", lureSecLabel, "RIGHT", 18, 0)
     lureSecondsBox:SetNumeric(true)
     lureSecondsBox:SetMaxLetters(4)
     lureSecondsBox:SetAutoFocus(false)
     lureSecondsBox:SetJustifyH("CENTER")
 
-    local lureSecSuffix = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local lureSecSuffix = lureRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lureSecSuffix:SetPoint("LEFT", lureSecondsBox, "RIGHT", 6, 0)
     lureSecSuffix:SetText("sec")
 
@@ -621,13 +678,9 @@ function FH.UI:Initialize()
     lureSecondsBox:SetScript("OnEditFocusLost", function(box)
         CommitLureSeconds(box)
     end)
-    lureSecondsBox:SetScript("OnEnter", function(box)
-        GameTooltip:SetOwner(box, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Reapply Lure Under (Seconds)")
-        GameTooltip:AddLine("Reapply your configured lure when its remaining time is at or below this many seconds. Set to 0 to only reapply after it expires.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    lureSecondsBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local lureHelp = "When you use Cast Fishing, reapply your lure if it has this many seconds or less remaining. Enter 0 to wait until it expires. Press Enter to save or Esc to discard your edit."
+    SetControlTooltip(lureRow, "Reapply Lure Under", lureHelp)
+    SetControlTooltip(lureSecondsBox, "Reapply Lure Under", lureHelp)
     self.frame.lureSecondsBox = lureSecondsBox
 
     -- Clicking outside the panel cancels key capture.
@@ -640,11 +693,28 @@ function FH.UI:Initialize()
     local bindingButtons = {}
     local activeBindingButton
 
+    local function GetSlotBindingText(button)
+        local key = select(button.slot, GetBindingKey(button.command))
+        if key then
+            return (GetBindingText and GetBindingText(key, "KEY_")) or key
+        end
+    end
+
+    local function ShowBindingTooltip(button)
+        local title = button.action .. " · Key " .. button.slot
+        if button == activeBindingButton then
+            ShowTooltip(button, title, "Press a key to assign it, or use a mouse button or the wheel over this slot. Esc clears this slot. Left-click again or click outside the window to cancel.")
+        else
+            local current = GetSlotBindingText(button) or "Not bound"
+            ShowTooltip(button, title, current .. "\n\nClick to change this shortcut. You can use Shift, Ctrl, or Alt with a key, mouse button, or the wheel. Assigning a key already in use moves it from its previous action.")
+        end
+    end
+
     local function UpdateBindingButtons()
         for _, button in ipairs(bindingButtons) do
             if button ~= activeBindingButton then
-                local key = select(button.slot, GetBindingKey(button.command))
-                button:SetText(key or "|cff888888Not Bound|r")
+                button:SetText(GetSlotBindingText(button) or "|cff888888Not Bound|r")
+                if button:IsVisible() and GameTooltip:IsOwned(button) then ShowBindingTooltip(button) end
             end
         end
     end
@@ -697,24 +767,49 @@ function FH.UI:Initialize()
 
     local mouseKeys = { RightButton = "BUTTON2", MiddleButton = "BUTTON3" }
     local modifierKeys = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true }
+    local bindingWidth = 200
+    local bindingGap = 8
 
-    local function CreateKeybindRow(parent, labelText, command, yOffset)
+    local function BindingRightOffset(slot)
+        return -18 - (2 - slot) * (bindingWidth + bindingGap)
+    end
+
+    for slot = 1, 2 do
+        local heading = bindingPage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        heading:SetPoint("TOPRIGHT", bindingPage, "TOPRIGHT", BindingRightOffset(slot), -86)
+        heading:SetWidth(bindingWidth)
+        heading:SetText("Key " .. slot)
+    end
+
+    local function CreateKeybindRow(parent, labelText, command, yOffset, description)
         local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, yOffset - 4)
+        local labelHover = CreateFrame("Frame", nil, parent)
+        labelHover:SetSize(128, 30)
+        labelHover:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, yOffset)
+        labelHover:EnableMouse(true)
+        label:SetPoint("LEFT", labelHover, "LEFT")
         label:SetText(labelText)
+        SetControlTooltip(labelHover, labelText, description)
 
         for slot = 1, 2 do
             local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-            button:SetSize(100, 22)
-            button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -18 - (2 - slot) * 106, yOffset)
+            button:SetSize(bindingWidth, 30)
+            button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", BindingRightOffset(slot), yOffset)
+            local text = button:GetFontString()
+            text:SetWidth(bindingWidth - 18)
+            text:SetWordWrap(false)
+            text:SetMaxLines(1)
             button:RegisterForClicks("AnyUp")
             button:EnableMouseWheel(true)
             button:EnableKeyboard(false)
             button:SetPropagateKeyboardInput(true)
             button.slot = slot
             button.command = command
+            button.action = labelText
             bindingButtons[#bindingButtons + 1] = button
 
+            button:HookScript("OnEnter", ShowBindingTooltip)
+            button:HookScript("OnLeave", function() GameTooltip:Hide() end)
             button:SetScript("OnClick", function(btn, mouseButton)
                 if btn == activeBindingButton then
                     if mouseButton == "LeftButton" then
@@ -729,6 +824,7 @@ function FH.UI:Initialize()
                     btn:EnableKeyboard(true)
                     btn:SetPropagateKeyboardInput(false)
                     blocker:Show()
+                    ShowBindingTooltip(btn)
                 end
             end)
 
@@ -749,34 +845,109 @@ function FH.UI:Initialize()
         end
     end
 
-    CreateKeybindRow(self.frame, "Cast Fishing Key:", FH.castFishingBinding, -260)
+    CreateKeybindRow(bindingPage, "Cast Fishing", FH.castFishingBinding, -105,
+        "Use either shortcut to run the Cast Fishing action. With Cast and Reel enabled, the same key can interact with the bobber while you are fishing.")
+    CreateKeybindRow(bindingPage, "Stop Fishing", "CLICK FishingHelperStopButton:LeftButton", -141,
+        "Use either shortcut to restore your previous gear and Auto Loot setting when you finish fishing.")
 
-    local castAndReelCheck = CreateFrame("CheckButton", nil, self.frame, "UICheckButtonTemplate")
+    local castAndReelCheck = CreateFrame("CheckButton", nil, bindingPage, "UICheckButtonTemplate")
     castAndReelCheck:SetSize(24, 24)
-    castAndReelCheck:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 18, -286)
+    castAndReelCheck:SetPoint("TOPLEFT", bindingPage, "TOPLEFT", 18, -199)
     castAndReelCheck:SetChecked(FH.db.castAndReel)
 
     local castAndReelLabel = castAndReelCheck:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     castAndReelLabel:SetPoint("LEFT", castAndReelCheck, "RIGHT", 4, 0)
     castAndReelLabel:SetText("Cast and Reel with One Key")
+    castAndReelCheck:SetHitRectInsets(0, -castAndReelLabel:GetStringWidth() - 4, 0, 0)
 
     castAndReelCheck:SetScript("OnClick", function(cb)
         FH.db.castAndReel = cb:GetChecked() and true or false
         FH:UpdateReelBindings()
     end)
-    castAndReelCheck:SetScript("OnEnter", function(cb)
-        GameTooltip:SetOwner(cb, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Cast and Reel with One Key")
-        GameTooltip:AddLine("Turn on Enable Interact Key in WoW's Controls settings. Press your Cast Fishing key to cast, then press it again when the bobber splashes.", 1, 1, 1, true)
-        GameTooltip:Show()
+    SetControlTooltip(castAndReelCheck, "Cast and Reel with One Key",
+        "Turn on Enable Interact Key in WoW's Controls settings. Use your Cast Fishing key to cast, then press it again when the bobber splashes. Keep the bobber in view and within interaction range.")
+
+    local note = bindingPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    note:SetPoint("TOPLEFT", 18, -177)
+    note:SetText("Click a slot, then press a key to assign it or Esc to clear it.")
+
+    local tabs = CreateFrame("Frame", nil, self.frame)
+    tabs:SetPoint("BOTTOMLEFT", 14, 44)
+    tabs:SetSize(562, 30)
+    tabs:Hide()
+
+    local divider = tabs:CreateTexture(nil, "ARTWORK")
+    divider:SetHeight(1)
+    divider:SetPoint("TOPLEFT")
+    divider:SetPoint("TOPRIGHT")
+    divider:SetColorTexture(0.55, 0.48, 0.33, 0.45)
+
+    local pages = {
+        { frame = overview, name = "Overview", help = "See your fishing outfit, food or lure, and current and potential fishing skill." },
+        { frame = bindingPage, name = "Keybindings", help = "Assign up to two shortcuts each for Cast Fishing and Stop Fishing, or set up casting and reeling with one key." },
+        { frame = optionsPage, name = "Options", help = "Choose how to equip your pole, when to refresh your lure, and whether to show the World Map fishing bar. You can also create a window shortcut." },
+    }
+
+    local function SelectPage(selected)
+        StopBinding()
+        if self.popup then self.popup:Hide() end
+        if lureSecondsBox:HasFocus() then lureSecondsBox:ClearFocus() end
+        for _, page in ipairs(pages) do
+            if page == selected then
+                page.frame:Show()
+                page.tab:LockHighlight()
+            else
+                page.frame:Hide()
+                page.tab:UnlockHighlight()
+            end
+        end
+    end
+
+    local lastAdvancedPage = pages[1]
+    for index, page in ipairs(pages) do
+        local tab = CreateFrame("Button", nil, tabs, "UIPanelButtonTemplate")
+        tab:SetSize(108, 24)
+        tab:SetPoint("BOTTOMLEFT", 4 + (index - 1) * 112, 0)
+        tab:SetText(page.name)
+        SetControlTooltip(tab, page.name, page.help)
+        tab:SetScript("OnClick", function()
+            lastAdvancedPage = page
+            SelectPage(page)
+        end)
+        page.tab = tab
+    end
+
+    local modeButton = CreateFrame("Button", nil, self.frame, "UIPanelButtonTemplate")
+    modeButton:SetSize(125, 22)
+    modeButton:SetPoint("BOTTOMRIGHT", -18, 12)
+    modeButton:SetText("Advanced")
+    local function ShowModeTooltip(button)
+        if tabs:IsShown() then
+            ShowTooltip(button, "Compact", "Return to the smaller window with your fishing actions, outfit, and skill.")
+        else
+            ShowTooltip(button, "Advanced", "Expand the window to access the Overview, Keybindings, and Options tabs.")
+        end
+    end
+    modeButton:HookScript("OnEnter", ShowModeTooltip)
+    modeButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    modeButton:SetScript("OnClick", function(button)
+        if InCombatLockdown() then
+            print("|cFFFF0000Fishing Helper:|r Change window modes after combat.")
+            return
+        end
+        if tabs:IsShown() then
+            SelectPage(pages[1])
+            tabs:Hide()
+            self.frame:SetSize(compactWidth, compactHeight)
+            button:SetText("Advanced")
+        else
+            self.frame:SetSize(590, 318)
+            tabs:Show()
+            SelectPage(lastAdvancedPage)
+            button:SetText("Compact")
+        end
+        ShowModeTooltip(button)
     end)
-    castAndReelCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    CreateKeybindRow(self.frame, "Stop Fishing Key:", "CLICK FishingHelperStopButton:LeftButton", -314)
-
-    local note = self.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    note:SetPoint("TOP", self.frame, "TOP", 0, -342)
-    note:SetText("Select a slot, then press Esc to clear it.")
 
     self.frame:HookScript("OnShow", function(f)
         if f.Raise then f:Raise() end
@@ -796,10 +967,21 @@ function FH.UI:Initialize()
         self:UpdateSkillDisplay()
     end)
 
-    self.frame:HookScript("OnHide", StopBinding)
+    self.frame:HookScript("OnHide", function()
+        StopBinding()
+        if self.popup then self.popup:Hide() end
+    end)
     self.frame:RegisterEvent("UPDATE_BINDINGS")
-    self.frame:SetScript("OnEvent", UpdateBindingButtons)
+    self.frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    self.frame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            StopBinding()
+        else
+            UpdateBindingButtons()
+        end
+    end)
     UpdateBindingButtons()
+    self:RegisterSettingsCategory()
 
     -- Minimap Button
     if self.CreateMinimapButton then
@@ -889,6 +1071,7 @@ function FH.UI:ShowSkillTooltip(box)
     GameTooltip:SetOwner(box, "ANCHOR_RIGHT")
     GameTooltip:ClearLines()
     GameTooltip:AddLine("Fishing Skill", 1, 0.82, 0)
+    GameTooltip:AddLine("Current shows your active skill. Potential includes bonuses from your configured gear, food, and lure.", 1, 1, 1, true)
 
     local baseStr = info.maxRank > 0
         and string.format("%d / %d", info.base, info.maxRank)

@@ -13,8 +13,9 @@ Fishing Helper is a World of Warcraft addon designed to simplify the fishing exp
 - **Quality-of-Life Sound**: Automatically increases the game's Master and SFX volume while you are actively channeling the Fishing spell, making it easier to hear the bobber splash. The volume is restored to its original level when you stop casting.
 - **Auto-Loot**: Automatically enables the game's Auto Loot feature when your fishing gear is equipped.
 - **Restore Previous State**: A convenient "Stop Fishing" button will unequip your fishing outfit, restore your previously equipped gear, and revert your Auto Loot setting.
-- **Inline Keybindings, Minimap Button & Addon Compartment**: Assign up to two keys each for Cast Fishing and Stop Fishing directly on the main Fishing Helper panel. Click a slot and press its new key, or press Esc to clear that slot. Supports keyboard keys, modifiers, mouse buttons (like Mouse Button 4/5), and the mouse scroll wheel. The **WoW Keybindings** button opens the game's binding settings. Clicking the minimap button or Addon Compartment entry toggles the panel.
-- **Quick Toggle Macro & Window Controls**: Drag or click the `/fh` macro button on the panel to place a global toggle macro on your action bar. The Fishing Helper window opens above other windows, moves to the front when clicked, and closes with Escape.
+- **Compact and Advanced Settings** — The compact view keeps fishing actions, equipment, consumables, and skill in one place. Choose **Advanced** for the **Overview**, **Keybindings**, and **Options** tabs. Hover over a control to see what it does.
+- **Keybindings** — Under **Advanced → Keybindings**, assign up to two keys each for Cast Fishing and Stop Fishing. Click a slot and press its new key, or press Esc to clear it. You can use modifiers, mouse buttons, and the scroll wheel. Hover over a slot to see its full binding. **WoW Keybindings** opens the game's binding settings.
+- **Quick Toggle Macro & Window Controls** — Open Fishing Helper with `/fh`, the minimap button, the Addon Compartment entry, or **Options → AddOns → Fishing Helper**. Click or drag the window shortcut under **Advanced → Options** to add a toggle macro to your action bar. Press Esc to close the window.
 - **World Map Fishing Level Display**: Displays the zone's minimum cast skill and never-miss skill (0% getaway chance) on the World Map. On the standard World Map, it renders as a draggable runic title bar above the map that also shows your current vs. maximum potential skill with your configured gear, lures, and food buffs; on Leatrix Maps' simple map frame, it fits inline in the compact header. Includes a rich tooltip with zone notes and a **Map Fishing Bar** toggle in the settings panel.
 
 ## Slash Commands
@@ -23,14 +24,14 @@ Fishing Helper is a World of Warcraft addon designed to simplify the fishing exp
 
 ## Usage
 
-1. Type `/fh` in chat to open the Fishing Helper frame (or click the minimap icon / Addon Compartment entry).
+1. Type `/fh` in chat or open **Options → AddOns → Fishing Helper** and click **Open Fishing Helper**.
 2. Drag and drop your fishing pole, fishing hat, gloves, boots, and preferred lure into the corresponding slots on the frame. To clear a slot, right-click it.
-3. Drag the main action button from the top-left of the frame onto your standard action bar, or set a keybind for it. The dragged macro will dynamically update its icon and tooltip to show exactly what action it will perform next!
+3. Drag **Cast Fishing** onto your action bar or assign it a shortcut under **Advanced → Keybindings**. The macro updates its icon and tooltip to show which action it will perform next.
 4. Click your action bar button (or press your keybind) to start fishing!
     - **First click**: Equips your configured fishing gear.
     - **Second click**: Applies the configured lure to your fishing pole (if the pole does not currently have a lure or enchant).
     - **Subsequent clicks**: Casts the Fishing spell.
-    - To reel in with the same key, enable **Cast and Reel with One Key** in Fishing Helper and **Enable Interact Key** in WoW's **Options > Controls**. Press either assigned **Cast Fishing Key** when the bobber splashes, then press it again to start the next cast. The bobber must be in view and within the game's interaction range.
+    - To reel in with the same key, enable **Cast and Reel with One Key** under **Advanced → Keybindings** and **Enable Interact Key** in WoW's **Options → Controls**. Press your Cast Fishing key when the bobber splashes, then press it again to start the next cast. The bobber must be in view and within the game's interaction range.
 5. When you are finished fishing, open the configuration frame (`/fh`) and click **Stop Fishing**. This will restore the gear you were wearing before you started fishing and revert your auto-loot preference.
 
 ## Installation
